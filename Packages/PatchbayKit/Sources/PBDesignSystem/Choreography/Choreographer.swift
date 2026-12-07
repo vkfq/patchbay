@@ -142,7 +142,9 @@ public final class Choreographer {
             let beat = sheet.beats[next]
             let lead: TimeInterval
             if case .haptic = beat.kind { lead = hapticLookahead } else { lead = 0 }
-            guard beat.time <= now + lead else { break }
+            // Clock values are large (host time), so `now` carries rounding
+            // error; without the tolerance a beat can slip a whole frame.
+            guard beat.time <= now + lead + 1e-6 else { break }
             next += 1
             fire(beat, now: now)
             // A beat may cancel the sheet or start another one.
