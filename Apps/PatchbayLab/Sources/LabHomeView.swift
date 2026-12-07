@@ -64,6 +64,7 @@ struct LabHomeView: View {
             .navigationDestination(for: Lab.self) { lab in
                 switch lab {
                 case .physics: PhysicsLabView()
+                case .haptics: HapticLabView()
                 default: LabPlaceholderView(lab: lab)
                 }
             }
