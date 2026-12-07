@@ -11,16 +11,25 @@ public enum DitherPattern: Int, CaseIterable, Sendable {
 }
 
 public extension View {
-    /// Edge light around a rounded-rectangle card, strongest at `angle`.
+    /// Comet of light travelling around a rounded-rectangle card.
+    ///
+    /// - Parameters:
+    ///   - phase: head position as a fraction of the perimeter, clockwise
+    ///     from the top of the right edge. It wraps, so drive it with an
+    ///     ever-increasing value (`time / period`) for a seamless loop at
+    ///     constant speed.
+    ///   - spread: tail length as a fraction of the perimeter; `1` or more
+    ///     lights the whole ring.
     func pbRimLight(
         color: Color,
         cornerRadius: CGFloat,
-        angle: Angle,
-        spread: Angle = .degrees(110),
+        phase: Double,
+        spread: Double = 0.35,
         width: CGFloat = 1.6,
         haloRoom: CGFloat = 28
     ) -> some View {
-        overlay {
+        let head = phase - phase.rounded(.down)
+        return overlay {
             Rectangle()
                 .padding(-haloRoom)
                 .visualEffect { content, proxy in
@@ -29,8 +38,8 @@ public extension View {
                         .float2(CGSize(width: proxy.size.width - haloRoom * 2, height: proxy.size.height - haloRoom * 2)),
                         .float(cornerRadius),
                         .color(color),
-                        .float(angle.radians),
-                        .float(spread.radians),
+                        .float(head),
+                        .float(spread),
                         .float(width)
                     ))
                 }

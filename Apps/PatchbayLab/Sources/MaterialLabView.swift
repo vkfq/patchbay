@@ -88,7 +88,9 @@ private struct GlassSample: View {
 private struct RimLightSample: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var on = true
-    @State private var spread = 110.0
+    @State private var spread = 0.35
+    /// Seconds per lap.
+    @State private var period = 3.0
 
     private var light: Color {
         // Warm amber in light mode, lavender in dark (reference 1).
@@ -109,8 +111,8 @@ private struct RimLightSample: View {
                     .pbRimLight(
                         color: on ? light : .clear,
                         cornerRadius: 22,
-                        angle: .radians(t.truncatingRemainder(dividingBy: 2 * .pi) * 0.8),
-                        spread: .degrees(spread)
+                        phase: (t / period).truncatingRemainder(dividingBy: 1),
+                        spread: spread
                     )
             }
             .frame(maxWidth: .infinity)
@@ -121,8 +123,18 @@ private struct RimLightSample: View {
             }
 
             HStack {
-                Text("Spread")
-                Slider(value: $spread, in: 30...360)
+                Text("Tail")
+                Slider(value: $spread, in: 0.08...1)
+                Text(spread >= 1 ? "ring" : "\(Int(spread * 100))%")
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 40, alignment: .trailing)
+            }
+            HStack {
+                Text("Lap")
+                Slider(value: $period, in: 1.2...8)
+                Text(period.formatted(.number.precision(.fractionLength(1))) + "s")
+                    .font(.caption.monospacedDigit())
+                    .frame(width: 40, alignment: .trailing)
             }
         }
     }

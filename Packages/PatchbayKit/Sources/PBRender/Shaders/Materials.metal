@@ -18,18 +18,62 @@ static float roundedRectDistance(float2 p, float2 halfSize, float radius) {
 
 // MARK: - Rim light
 
-/// Light running along the edge of a rounded rectangle, strongest around
-/// `angle` (radians) and fading over `spread`, with a soft outer halo.
-/// Applied to a rectangle larger than the card so the halo has room.
+/// Arc-length position (0 ..< perimeter) of the outline point nearest `p`.
+/// Same parametrisation as `RoundedRectPath` in Swift: clockwise, y down,
+/// starting at the top of the right edge.
+static float roundedRectArc(float2 p, float2 h, float r, thread float &perimeter) {
+    float2 inner = h - r;
+    float corner = M_PI_F * 0.5 * r;
+    float sBR = 2.0 * inner.y;
+    float sB = sBR + corner;
+    float sBL = sB + 2.0 * inner.x;
+    float sL = sBL + corner;
+    float sTL = sL + 2.0 * inner.y;
+    float sT = sTL + corner;
+    float sTR = sT + 2.0 * inner.x;
+    perimeter = sTR + corner;
+
+    float2 a = abs(p);
+    if (a.x > inner.x && a.y > inner.y) {
+        float2 c = float2(p.x > 0.0 ? inner.x : -inner.x, p.y > 0.0 ? inner.y : -inner.y);
+        float ang = atan2(p.y - c.y, p.x - c.x);
+        if (p.x > 0.0 && p.y > 0.0) return sBR + ang * r;
+        if (p.x <= 0.0 && p.y > 0.0) return sBL + (ang - M_PI_F * 0.5) * r;
+        if (p.x <= 0.0) return sTL + (ang + M_PI_F) * r;
+        return sTR + (ang + M_PI_F * 0.5) * r;
+    }
+    bool vertical = a.x > inner.x ? true
+                  : (a.y > inner.y ? false : (h.x - a.x) < (h.y - a.y));
+    if (vertical) return p.x > 0.0 ? p.y + inner.y : sL + (inner.y - p.y);
+    return p.y > 0.0 ? sB + (inner.x - p.x) : sT + (p.x + inner.x);
+}
+
+/// Light travelling along the edge of a rounded rectangle like a comet.
+/// `head` is its position as a fraction of the perimeter (wraps, so a
+/// steadily increasing value loops seamlessly at constant speed). `spread`
+/// is the tail length as a fraction of the perimeter; `>= 1` lights the
+/// whole ring. Applied to a rectangle larger than the card so the halo has
+/// room.
 [[ stitchable ]] half4 pbRimLight(float2 position, half4 color,
                                    float2 size, float2 cardSize, float radius,
-                                   half4 light, float angle, float spread, float width) {
+                                   half4 light, float head, float spread, float width) {
     float2 p = position - size * 0.5;
-    float d = roundedRectDistance(p, cardSize * 0.5, radius);
+    float2 h = cardSize * 0.5;
+    float r = clamp(radius, 0.0, min(h.x, h.y));
+    float d = roundedRectDistance(p, h, r);
 
-    float a = atan2(p.y, p.x);
-    float diff = abs(fmod(a - angle + 3.0 * M_PI_F, 2.0 * M_PI_F) - M_PI_F);
-    float arc = smoothstep(spread, 0.0, diff);
+    float arc = 1.0;
+    if (spread < 1.0) {
+        float perimeter;
+        float s = roundedRectArc(p, h, r, perimeter);
+        // Signed distance along the outline from the head, in -P/2 ..< P/2.
+        float ds = s - fract(head) * perimeter;
+        ds -= perimeter * floor(ds / perimeter + 0.5);
+        // Short fade ahead of the head, long tail behind it.
+        float reach = max(spread * perimeter, 1.0) * (ds > 0.0 ? 0.18 : 1.0);
+        float k = saturate(1.0 - abs(ds) / reach);
+        arc = k * k * (3.0 - 2.0 * k);
+    }
 
     float line = exp(-abs(d) / max(width, 0.1));
     float halo = d > 0.0 ? exp(-d / max(width * 7.0, 0.1)) * 0.55 : 0.0;
