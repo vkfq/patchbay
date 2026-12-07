@@ -32,7 +32,12 @@ public enum FileTransfer {
         }
         let digest = hasher.finalize().hex
 
-        let ack = try await channel.receiveHeader()
+        // The receiver greets every connection with a hello, which can
+        // arrive before the ack; skip greetings, anything else is an error.
+        var ack = try await channel.receiveHeader()
+        while ack.kind == .hello {
+            ack = try await channel.receiveHeader()
+        }
         guard ack.kind == .ack else { throw WireError.unexpected(ack.kind) }
         guard ack.ok == true else { throw WireError.rejected }
         guard ack.sha256 == digest else { throw WireError.checksumMismatch }
