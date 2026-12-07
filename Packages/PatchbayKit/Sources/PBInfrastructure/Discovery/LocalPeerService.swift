@@ -257,9 +257,12 @@ public final class LocalPeerService {
         let channel = WireChannel(endpoint: peer.endpoint)
         let name = advertisedName
         let platform = self.platform
+        let peerName = peer.name
         Task {
             do {
-                try await channel.open()
+                try await channel.open { [weak self] step in
+                    Task { @MainActor in self?.log("\(peerName): \(step)") }
+                }
                 try await channel.send(.hello(name: name, platform: platform))
                 let sha = try await FileTransfer.send(fileAt: url, id: id, over: channel) { [weak self] bytes, _ in
                     Task { @MainActor in self?.update(id) { $0.bytes = bytes } }

@@ -88,13 +88,22 @@ class Progress:
 # ----------------------------------------------------------------- network
 
 def local_ip() -> str:
-    """Address of the interface that routes to the LAN (no packet is sent)."""
+    """Address of the interface that routes to the LAN (no packet is sent).
+
+    Pinning mDNS to this address matters on PCs with virtual adapters
+    (Hyper-V, WSL, VPNs): otherwise announcements can go out the wrong one.
+    """
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(("192.168.0.1", 9))
             return s.getsockname()[0]
         except OSError:
             return "127.0.0.1"
+
+
+def host_name() -> str:
+    slug = "".join(c if c.isalnum() else "-" for c in socket.gethostname().lower()).strip("-")
+    return f"patchbay-{slug or 'pc'}.local."
 
 
 async def discover(zc: AsyncZeroconf, seconds: float) -> dict[str, tuple[str, int, str]]:
@@ -124,7 +133,7 @@ async def discover(zc: AsyncZeroconf, seconds: float) -> dict[str, tuple[str, in
 async def handle(reader, writer, inbox: Path, my_name: str) -> None:
     peer = writer.get_extra_info("peername")
     peer_name = f"{peer[0]}:{peer[1]}"
-    print(f"Connection from {peer_name}")
+    print(f"Connection from {peer_name}", flush=True)
     try:
         await write_header(writer, {"kind": "hello", "name": my_name, "platform": "windows", "version": VERSION})
         while True:
@@ -178,14 +187,19 @@ async def serve(args) -> None:
     port = server.sockets[0].getsockname()[1]
     ip = local_ip()
 
-    zc = AsyncZeroconf(ip_version=IPVersion.V4Only)
+    zc = AsyncZeroconf(interfaces=[ip], ip_version=IPVersion.V4Only)
     info = AsyncServiceInfo(
         SERVICE, f"{name}.{SERVICE}",
         addresses=[socket.inet_aton(ip)], port=port,
         properties={"platform": "windows", "v": str(VERSION)},
+        # The SRV target must be a clean, unique host name. zeroconf's
+        # default reuses the service name (spaces and all), which iOS may
+        # fail to resolve; and Windows itself answers for "<pc>.local" with
+        # every adapter's address, virtual ones included.
+        server=host_name(),
     )
     await zc.async_register_service(info, allow_name_change=True)
-    print(f"Advertising “{name}” at {ip}:{port}. Files go to {inbox}")
+    print(f"Advertising “{name}” at {ip}:{port} ({host_name()}). Files go to {inbox}")
     print("Waiting for the iPhone… (Ctrl+C to stop)")
     try:
         async with server:
@@ -201,7 +215,7 @@ async def send(args) -> None:
     path = Path(args.file)
     if not path.is_file():
         sys.exit(f"No such file: {path}")
-    zc = AsyncZeroconf(ip_version=IPVersion.V4Only)
+    zc = AsyncZeroconf(interfaces=[local_ip()], ip_version=IPVersion.V4Only)
     print("Looking for PATCHBAY devices…")
     peers = await discover(zc, args.wait)
     await zc.async_close()
@@ -241,7 +255,7 @@ async def send(args) -> None:
 
 
 async def list_peers(args) -> None:
-    zc = AsyncZeroconf(ip_version=IPVersion.V4Only)
+    zc = AsyncZeroconf(interfaces=[local_ip()], ip_version=IPVersion.V4Only)
     peers = await discover(zc, args.wait)
     await zc.async_close()
     if not peers:

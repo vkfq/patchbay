@@ -75,6 +75,7 @@ public struct WireHeader: Codable, Sendable, Equatable {
 
 public enum WireError: Error, Equatable, LocalizedError {
     case closed
+    case timedOut
     case headerTooLarge(Int)
     case malformedHeader
     case unexpected(WireHeader.Kind)
@@ -84,6 +85,7 @@ public enum WireError: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .closed: "Connection closed"
+        case .timedOut: "The other device didn't answer. Is it still running and on the same Wi-Fi?"
         case .headerTooLarge(let length): "Header too large (\(length) bytes)"
         case .malformedHeader: "Malformed header"
         case .unexpected(let kind): "Unexpected \(kind.rawValue) message"

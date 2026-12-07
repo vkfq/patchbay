@@ -17,15 +17,29 @@ public final class WireChannel: @unchecked Sendable {
         self.init(connection: NWConnection(to: endpoint, using: parameters))
     }
 
-    /// Starts the connection and waits until it is ready.
-    public func open() async throws {
+    /// Starts the connection and waits until it is ready, giving up after
+    /// `timeout`. `onState` describes each step, for diagnostics.
+    public func open(
+        timeout: TimeInterval = 10,
+        onState: (@Sendable (String) -> Void)? = nil
+    ) async throws {
         let once = Once()
+        let connection = self.connection
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.stateUpdateHandler = { state in
                 switch state {
+                case .preparing:
+                    onState?("Resolving and connecting…")
                 case .ready:
+                    let remote = connection.currentPath?.remoteEndpoint.map { "\($0)" } ?? "?"
+                    onState?("Connected to \(remote)")
                     if once.claim() { continuation.resume() }
-                case .failed(let error), .waiting(let error):
+                case .waiting(let error):
+                    // Network.framework keeps retrying while waiting; report
+                    // it and let the timeout decide.
+                    onState?("Waiting: \(error.localizedDescription)")
+                case .failed(let error):
+                    onState?("Failed: \(error.localizedDescription)")
                     if once.claim() { continuation.resume(throwing: error) }
                 case .cancelled:
                     if once.claim() { continuation.resume(throwing: WireError.closed) }
@@ -34,6 +48,12 @@ public final class WireChannel: @unchecked Sendable {
                 }
             }
             connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeout) {
+                guard once.claim() else { return }
+                onState?("No answer after \(Int(timeout)) s")
+                connection.cancel()
+                continuation.resume(throwing: WireError.timedOut)
+            }
         }
     }
 
