@@ -17,6 +17,8 @@ struct ShaderPipelineTests {
             return
         }
         let library = try PBShaders.makeLibrary(device: device)
-        #expect(library.functionNames.contains("pbPassthrough"))
+        for name in ["pbPassthrough", "pbRimLight", "pbDither", "pbHoloSweep", "pbRipple"] {
+            #expect(library.functionNames.contains(name), "missing \(name)")
+        }
     }
 }

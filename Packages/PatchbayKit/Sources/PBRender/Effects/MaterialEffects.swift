@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// Category textures for dot mosaics (shader `pbDither`).
+public enum DitherPattern: Int, CaseIterable, Sendable {
+    case dots = 0
+    case diagonal = 1
+    case checker = 2
+    case cross = 3
+    /// Flickering noise: the error state.
+    case noise = 4
+}
+
+public extension View {
+    /// Edge light around a rounded-rectangle card, strongest at `angle`.
+    func pbRimLight(
+        color: Color,
+        cornerRadius: CGFloat,
+        angle: Angle,
+        spread: Angle = .degrees(110),
+        width: CGFloat = 1.6,
+        haloRoom: CGFloat = 28
+    ) -> some View {
+        overlay {
+            Rectangle()
+                .padding(-haloRoom)
+                .visualEffect { content, proxy in
+                    content.colorEffect(PBShaders.library.pbRimLight(
+                        .float2(proxy.size),
+                        .float2(CGSize(width: proxy.size.width - haloRoom * 2, height: proxy.size.height - haloRoom * 2)),
+                        .float(cornerRadius),
+                        .color(color),
+                        .float(angle.radians),
+                        .float(spread.radians),
+                        .float(width)
+                    ))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Diagonal holographic band crossing the view; `progress` 0 → 1.
+    func pbHoloSweep(progress: Double, cell: CGFloat = 5) -> some View {
+        visualEffect { content, proxy in
+            content.layerEffect(
+                PBShaders.library.pbHoloSweep(.float2(proxy.size), .float(progress), .float(cell)),
+                maxSampleOffset: CGSize(width: 6, height: 0),
+                isEnabled: progress > 0 && progress < 1
+            )
+        }
+    }
+
+    /// Ripple from `origin`, `elapsed` seconds after the impact.
+    func pbRipple(origin: CGPoint, elapsed: TimeInterval, amplitude: CGFloat = 10) -> some View {
+        distortionEffect(
+            PBShaders.library.pbRipple(
+                .float2(origin),
+                .float(elapsed),
+                .float(amplitude),
+                .float(16),
+                .float(7),
+                .float(1100)
+            ),
+            maxSampleOffset: CGSize(width: amplitude, height: amplitude),
+            isEnabled: elapsed > 0 && elapsed < 2
+        )
+    }
+}
+
+/// A rectangle filled with an animated dot texture.
+public struct DitherFill: View {
+    let tint: Color
+    let pattern: DitherPattern
+    let cell: CGFloat
+    let fill: Double
+    let emphasis: Double
+
+    public init(tint: Color, pattern: DitherPattern, cell: CGFloat = 5, fill: Double = 1, emphasis: Double = 1) {
+        self.tint = tint
+        self.pattern = pattern
+        self.cell = cell
+        self.fill = fill
+        self.emphasis = emphasis
+    }
+
+    public var body: some View {
+        TimelineView(.animation) { timeline in
+            let time = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
+            Rectangle()
+                .visualEffect { content, proxy in
+                    content.colorEffect(PBShaders.library.pbDither(
+                        .float2(proxy.size),
+                        .color(tint),
+                        .float(cell),
+                        .float(Float(pattern.rawValue)),
+                        .float(fill),
+                        .float(time),
+                        .float(emphasis)
+                    ))
+                }
+        }
+        .accessibilityHidden(true)
+    }
+}
