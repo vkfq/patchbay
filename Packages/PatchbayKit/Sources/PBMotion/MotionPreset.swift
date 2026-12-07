@@ -42,7 +42,8 @@ public enum PatchbayMotion {
     /// Buttons, selectors, small controls, immediate feedback.
     public static let precise = MotionPreset(name: "precise", response: 0.24, dampingRatio: 0.88)
     /// Cards, morphing, menus, expansion and layout changes.
-    public static let fluid = MotionPreset(name: "fluid", response: 0.42, dampingRatio: 0.82)
+    /// Tuned on device (iPhone 15, Physics Lab, 2026-12-07).
+    public static let fluid = MotionPreset(name: "fluid", response: 0.40, dampingRatio: 0.80)
     /// Special transformations, particles, transfer completion.
     public static let cinematic = MotionPreset(name: "cinematic", response: 0.68, dampingRatio: 0.76)
 
