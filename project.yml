@@ -55,6 +55,12 @@ targets:
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Network spike (M1.5): Bonjour discovery and local transfers.
+        NSLocalNetworkUsageDescription: PB Lab finds your other devices on this Wi-Fi to send files to them.
+        NSBonjourServices: [_patchbay._tcp]
+        # Received files show up in the Files app (On My iPhone › PB Lab).
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.patchbay.lab
@@ -69,4 +75,6 @@ targets:
         product: PBRender
       - package: PatchbayKit
         product: PBDesignSystem
+      - package: PatchbayKit
+        product: PBInfrastructure
     scheme: {}

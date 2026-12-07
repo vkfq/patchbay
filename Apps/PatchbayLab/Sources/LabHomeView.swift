@@ -2,7 +2,7 @@ import PBDesignSystem
 import SwiftUI
 
 enum Lab: String, CaseIterable, Identifiable {
-    case physics, particles, materials, transitions, haptics, components
+    case physics, particles, materials, transitions, haptics, components, network
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .transitions: "Transition Lab"
         case .haptics: "Haptic Lab"
         case .components: "Components"
+        case .network: "Network Lab"
         }
     }
 
@@ -25,6 +26,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .transitions: "Morph · Depth · Continuity"
         case .haptics: "Patterns · Timing · Sync"
         case .components: "Toggle · Hold · Mosaic · Device · Dissolve"
+        case .network: "Bonjour · Transfer · Background"
         }
     }
 
@@ -36,6 +38,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .transitions: "rectangle.portrait.on.rectangle.portrait.angled"
         case .haptics: "waveform.path"
         case .components: "square.stack.3d.up"
+        case .network: "antenna.radiowaves.left.and.right"
         }
     }
 }
@@ -73,6 +76,7 @@ struct LabHomeView: View {
                 case .materials: MaterialLabView()
                 case .transitions: TransitionLabView()
                 case .components: ComponentsLabView()
+                case .network: NetworkLabView()
                 }
             }
         }

@@ -13,3 +13,8 @@ xcuserdata/
 # OS
 .DS_Store
 Thumbs.db
+
+# Desktop peer
+tools/desktop-peer/.venv/
+tools/desktop-peer/received/
+__pycache__/

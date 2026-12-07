@@ -44,6 +44,7 @@ let package = Package(
         .testTarget(name: "PBMotionTests", dependencies: ["PBMotion", "PBFoundation"]),
         .testTarget(name: "PBRenderTests", dependencies: ["PBRender"]),
         .testTarget(name: "PBHapticsTests", dependencies: ["PBHaptics"]),
+        .testTarget(name: "PBInfrastructureTests", dependencies: ["PBInfrastructure"]),
         .testTarget(name: "PBDesignSystemTests", dependencies: ["PBDesignSystem", "PBFoundation", "PBHaptics"]),
     ]
 )

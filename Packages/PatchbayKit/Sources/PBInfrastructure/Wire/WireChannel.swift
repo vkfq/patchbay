@@ -1,0 +1,106 @@
+import Foundation
+import Network
+
+/// One TCP connection speaking the wire protocol, with async send/receive
+/// over `NWConnection`.
+public final class WireChannel: @unchecked Sendable {
+    public let connection: NWConnection
+    private let queue = DispatchQueue(label: "dev.patchbay.wire", qos: .userInitiated)
+
+    public init(connection: NWConnection) {
+        self.connection = connection
+    }
+
+    public convenience init(endpoint: NWEndpoint) {
+        let parameters = NWParameters.tcp
+        parameters.includePeerToPeer = true
+        self.init(connection: NWConnection(to: endpoint, using: parameters))
+    }
+
+    /// Starts the connection and waits until it is ready.
+    public func open() async throws {
+        let once = Once()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    if once.claim() { continuation.resume() }
+                case .failed(let error), .waiting(let error):
+                    if once.claim() { continuation.resume(throwing: error) }
+                case .cancelled:
+                    if once.claim() { continuation.resume(throwing: WireError.closed) }
+                default:
+                    break
+                }
+            }
+            connection.start(queue: queue)
+        }
+    }
+
+    public func close() {
+        connection.cancel()
+    }
+
+    public func send(_ data: Data) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            connection.send(content: data, completion: .contentProcessed { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
+            })
+        }
+    }
+
+    public func send(_ header: WireHeader) async throws {
+        try await send(WireCodec.frame(header))
+    }
+
+    /// Reads exactly `count` bytes.
+    public func receive(exactly count: Int) async throws -> Data {
+        var buffer = Data()
+        buffer.reserveCapacity(count)
+        while buffer.count < count {
+            buffer.append(try await receive(atMost: count - buffer.count))
+        }
+        return buffer
+    }
+
+    /// Reads between 1 and `maximum` bytes.
+    public func receive(atMost maximum: Int) async throws -> Data {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: maximum) { data, _, isComplete, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let data, !data.isEmpty {
+                    continuation.resume(returning: data)
+                } else if isComplete {
+                    continuation.resume(throwing: WireError.closed)
+                } else {
+                    continuation.resume(returning: Data())
+                }
+            }
+        }
+    }
+
+    public func receiveHeader() async throws -> WireHeader {
+        let length = try WireCodec.length(of: try await receive(exactly: 4))
+        return try WireCodec.decode(try await receive(exactly: length))
+    }
+}
+
+/// Lets exactly one caller through; guards continuations against being
+/// resumed twice by repeated state callbacks.
+final class Once: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
+    }
+}
