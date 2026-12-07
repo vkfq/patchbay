@@ -14,7 +14,9 @@ struct NetworkLabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var service = LocalPeerService(
         name: "PB Lab iPhone",
-        inbox: URL.documentsDirectory.appending(path: "Inbox", directoryHint: .isDirectory)
+        // Not "Inbox": Documents/Inbox is reserved by iOS for files opened from
+        // other apps, and the app may not create files there.
+        inbox: URL.documentsDirectory.appending(path: "Received", directoryHint: .isDirectory)
     )
     @State private var selected: String?
     @State private var importing = false
@@ -34,7 +36,7 @@ struct NetworkLabView: View {
                 LabSection("Nearby", footer: service.peers.isEmpty ? "On your PC: python tools/desktop-peer/patchbay_peer.py serve" : "Tap a device to choose where files go.") {
                     devices
                 }
-                LabSection("Transfers", footer: "Received files are in Files › On My iPhone › PB Lab › Inbox.") {
+                LabSection("Transfers", footer: "Received files are in Files › On My iPhone › PB Lab › Received.") {
                     TransferList(service: service)
                 }
                 LabSection("Event log", footer: "Try sending a big file and switching apps: the log shows what iOS allows in the background.") {
@@ -79,7 +81,7 @@ struct NetworkLabView: View {
     private var devices: some View {
         VStack(spacing: 16) {
             if service.peers.isEmpty {
-                DeviceNode(symbol: "wifi", name: "Searching", state: service.permission == .denied ? .failed : .discovering)
+                DeviceNode(symbol: "wifi", name: "No devices yet", state: service.permission == .denied ? .failed : .discovering)
                     .frame(maxWidth: .infinity)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -102,7 +104,7 @@ struct NetworkLabView: View {
                 Button {
                     sendTestFile()
                 } label: {
-                    Label(preparing ? "Preparing…" : "Send 25 MB test", systemImage: "shippingbox")
+                    Label(preparing ? "Preparing…" : "Send 25 MB", systemImage: "shippingbox")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
