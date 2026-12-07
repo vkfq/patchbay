@@ -9,8 +9,10 @@ struct RoundedRectPathTests {
 
     @Test("perimeter matches the closed-form outline length")
     func perimeter() {
-        let expected = 2 * (220 - 44) + 2 * (110 - 44) + 2 * .pi * 22
-        #expect(abs(RoundedRectPath.perimeter(size: size, cornerRadius: radius) - expected) < 0.001)
+        let straight: CGFloat = 2 * 176 + 2 * 66
+        let corners: CGFloat = 2 * CGFloat.pi * 22
+        let measured = RoundedRectPath.perimeter(size: size, cornerRadius: radius)
+        #expect(abs(measured - (straight + corners)) < 0.001)
     }
 
     @Test("loops without a jump")
@@ -41,7 +43,9 @@ struct RoundedRectPathTests {
         for i in 0..<400 {
             let p = RoundedRectPath.point(at: Double(i) / 400, size: size, cornerRadius: radius)
             let q = CGPoint(x: abs(p.x) - (size.width / 2 - radius), y: abs(p.y) - (size.height / 2 - radius))
-            let distance = hypot(max(q.x, 0), max(q.y, 0)) + min(max(q.x, q.y), 0) - radius
+            let outside: CGFloat = hypot(max(q.x, 0), max(q.y, 0))
+            let inside: CGFloat = min(max(q.x, q.y), 0)
+            let distance: CGFloat = outside + inside - radius
             #expect(abs(distance) < 0.001)
         }
     }
