@@ -29,9 +29,13 @@ public extension View {
         haloRoom: CGFloat = 28
     ) -> some View {
         let head = phase - phase.rounded(.down)
+        // The shader needs the halo's full size: `visualEffect` reports the
+        // frame of the view it is attached to, so it goes on the rectangle
+        // *before* the negative padding grows it past the card. (Attached
+        // after, it saw only the card's size and drew the light inset by
+        // `haloRoom`, over the card's content.)
         return overlay {
             Rectangle()
-                .padding(-haloRoom)
                 .visualEffect { content, proxy in
                     content.colorEffect(PBShaders.library.pbRimLight(
                         .float2(proxy.size),
@@ -43,6 +47,7 @@ public extension View {
                         .float(width)
                     ))
                 }
+                .padding(-haloRoom)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

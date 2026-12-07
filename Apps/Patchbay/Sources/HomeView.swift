@@ -191,16 +191,29 @@ private struct PeerPicker: View {
 }
 
 /// A photo or video from the library, copied to a temporary file the app
-/// can read for as long as the transfer takes.
+/// can read for as long as the transfer takes. Photos hands over files with
+/// random names, so they get readable ones ("Video 2026-12-07 03.41.12.mov").
 struct PickedMedia: Transferable, Sendable {
     let url: URL
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(importedContentType: .movie) { received in
-            PickedMedia(url: try AppModel.temporaryCopy(of: received.file))
+            PickedMedia(url: try copy(received.file, as: "Video"))
         }
         FileRepresentation(importedContentType: .image) { received in
-            PickedMedia(url: try AppModel.temporaryCopy(of: received.file))
+            PickedMedia(url: try copy(received.file, as: "Photo"))
         }
+    }
+
+    private static func copy(_ file: URL, as kind: String) throws -> URL {
+        let copy = try AppModel.temporaryCopy(of: file)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let stamp = formatter.string(from: Date())
+        let ext = file.pathExtension.isEmpty ? "" : "." + file.pathExtension.lowercased()
+        let named = copy.deletingLastPathComponent().appending(path: "\(kind) \(stamp)\(ext)")
+        try FileManager.default.moveItem(at: copy, to: named)
+        return named
     }
 }
