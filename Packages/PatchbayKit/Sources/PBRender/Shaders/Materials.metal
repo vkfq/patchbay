@@ -83,29 +83,70 @@ static float roundedRectArc(float2 p, float2 h, float r, thread float &perimeter
 
 // MARK: - Dither patterns (mosaic segments)
 
-/// Category textures for the transfer mosaic. `pattern`: 0 dots, 1 diagonal,
-/// 2 checker, 3 cross, 4 noise (error). `fill` reveals left to right.
+static float valueNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float a = hash21m(i);
+    float b = hash21m(i + float2(1.0, 0.0));
+    float c = hash21m(i + float2(0.0, 1.0));
+    float d = hash21m(i + float2(1.0, 1.0));
+    float2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+static float flowNoise(float2 p) {
+    return valueNoise(p) * 0.65 + valueNoise(p * 2.03 + 17.13) * 0.35;
+}
+
+/// Living dot textures for the transfer mosaic and fills.
+///
+/// `pattern`: 0 dots, 1 diagonal, 2 checker, 3 cross, 4 noise (error).
+/// Nothing here is uniform on purpose: dot sizes breathe in slow waves of
+/// noise, each dot arrives at its own moment, the fill front ripples and
+/// glows hotter than the settled dots behind it, and a few dots glint.
 [[ stitchable ]] half4 pbDither(float2 position, half4 color,
                                  float2 size, half4 tint, float cell,
                                  float pattern, float fill, float time, float emphasis) {
     float2 c = floor(position / cell);
     float2 f = fract(position / cell) - 0.5;
-    float on;
-    if (pattern < 0.5) {
-        on = 1.0 - smoothstep(0.24, 0.34, length(f));
-    } else if (pattern < 1.5) {
-        on = step(fract((c.x + c.y) / 3.0), 0.34) * (1.0 - smoothstep(0.3, 0.4, length(f)));
-    } else if (pattern < 2.5) {
-        on = step(0.5, fract((c.x + c.y) * 0.5)) * (1.0 - smoothstep(0.3, 0.4, max(abs(f.x), abs(f.y))));
-    } else if (pattern < 3.5) {
-        on = ((abs(f.x) < 0.11 || abs(f.y) < 0.11) && length(f) < 0.42) ? 1.0 : 0.0;
-    } else {
-        on = step(0.55, hash21m(c + floor(time * 14.0))) * (1.0 - smoothstep(0.3, 0.42, length(f)));
+    float seed = hash21m(c);
+
+    // Category identity: which cells carry a dot, and the dot's shape.
+    float member = 1.0;
+    float shape = length(f);
+    if (pattern > 0.5 && pattern < 1.5) {
+        member = step(fract((c.x + c.y) / 3.0), 0.34);
+    } else if (pattern > 1.5 && pattern < 2.5) {
+        member = step(0.5, fract((c.x + c.y) * 0.5));
+        shape = max(abs(f.x), abs(f.y)) * 1.08;
+    } else if (pattern > 2.5 && pattern < 3.5) {
+        float2 a = abs(f);
+        shape = min(max(a.x * 3.2, a.y), max(a.x, a.y * 3.2));
+    } else if (pattern > 3.5) {
+        member = step(0.45, hash21m(c + floor(time * (10.0 + seed * 8.0))));
     }
-    float shimmer = 0.78 + 0.22 * sin(time * 3.0 + c.x * 0.6 - c.y * 0.45);
-    float filled = position.x <= fill * size.x ? 1.0 : 0.0;
-    float a = on * mix(0.1, 1.0, filled) * shimmer * emphasis * float(tint.a);
-    return half4(tint.rgb * half(a), half(a));
+
+    // Slow flowing field: dots swell and shrink in drifting waves.
+    float breathe = flowNoise(c * 0.21 + float2(time * 0.33, -time * 0.19));
+
+    // Fill front: ripples along its height, and every dot crosses it at a
+    // slightly different moment, so the edge is ragged and alive.
+    bool moving = fill > 0.001 && fill < 0.999;
+    float wobble = moving ? (valueNoise(float2(c.y * 0.5, time * 1.6)) - 0.5) * 3.2 : 0.0;
+    float behind = (fill * size.x - position.x) / cell + wobble + (seed - 0.5) * 2.4;
+    float filled = fill >= 0.999 ? 1.0 : (fill <= 0.001 ? 0.0 : smoothstep(-0.6, 1.8, behind));
+    float hot = moving ? exp(-abs(behind - 0.9) * 1.15) : 0.0;
+
+    // Rare glints among the settled dots.
+    float glint = step(0.988, hash21m(c + floor(time * 5.0 + seed * 9.0))) * filled;
+
+    float radius = mix(0.11, 0.34, filled) * mix(0.72, 1.12, breathe) + hot * 0.07;
+    float disc = 1.0 - smoothstep(radius - 0.05, radius + 0.05, shape);
+    float alpha = disc * member * mix(0.13, 1.0, filled) * mix(0.75, 1.0, breathe);
+    alpha = saturate(max(alpha, disc * member * hot) * emphasis * float(tint.a));
+
+    half3 rgb = mix(tint.rgb, half3(1.0), half(saturate(hot * 0.45 + glint * 0.7)));
+    return half4(rgb * half(alpha), half(alpha));
 }
 
 // MARK: - Holographic sweep

@@ -121,12 +121,21 @@ public struct DeviceNode: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: size, height: size)
                 .glassEffect(.regular, in: .circle)
+
+            // Connecting: a light orbits on a faint track outside the orb,
+            // surging and easing a little instead of turning like a motor.
+            let ring = size * 1.32
+            let connecting = state == .connecting && !reduceMotion
+            Circle()
+                .stroke(tint.opacity(connecting ? 0.16 : 0), lineWidth: 1)
+                .frame(width: ring, height: ring)
                 .pbRimLight(
-                    color: state == .connecting ? tint : .clear,
-                    cornerRadius: size / 2,
-                    phase: time / 1.4,
-                    spread: 0.45,
-                    haloRoom: size * 0.25
+                    color: connecting ? tint : .clear,
+                    cornerRadius: ring / 2,
+                    phase: time / 1.5 + 0.07 * sin(time * 1.9) + 0.03 * sin(time * 4.3),
+                    spread: 0.4,
+                    width: 1.8,
+                    haloRoom: size * 0.24
                 )
         }
     }
