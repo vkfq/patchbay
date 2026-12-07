@@ -89,8 +89,14 @@ public final class WireChannel: @unchecked Sendable {
 
     /// Reads between 1 and `maximum` bytes.
     public func receive(atMost maximum: Int) async throws -> Data {
+        try await receive(atLeast: 1, atMost: maximum)
+    }
+
+    /// Reads between `minimum` and `maximum` bytes (fewer only if the peer
+    /// closes). A larger minimum means fewer, bigger reads for bulk data.
+    public func receive(atLeast minimum: Int, atMost maximum: Int) async throws -> Data {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: maximum) { data, _, isComplete, error in
+            connection.receive(minimumIncompleteLength: max(1, min(minimum, maximum)), maximumLength: maximum) { data, _, isComplete, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else if let data, !data.isEmpty {

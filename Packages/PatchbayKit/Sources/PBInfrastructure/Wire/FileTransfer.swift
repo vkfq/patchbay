@@ -63,13 +63,23 @@ public enum FileTransfer {
         var hasher = SHA256()
         var received: Int64 = 0
         let throttle = Throttle()
+        // Bulk reads: ask the stack for at least 64 KB per callback instead
+        // of whatever trickled in, and write to disk in 1 MB batches. With
+        // single-byte minimums the iPhone reached only half of the Wi-Fi's
+        // raw speed (4.0 vs 7.8 MB/s on the same network).
+        var pending = Data()
+        pending.reserveCapacity(Self.writeBatch)
         do {
             while received < size {
-                let wanted = Int(min(Int64(WireProtocol.chunkSize), size - received))
-                let chunk = try await channel.receive(atMost: wanted)
+                let wanted = Int(min(Int64(Self.readMaximum), size - received))
+                let chunk = try await channel.receive(atLeast: min(Self.readMinimum, wanted), atMost: wanted)
                 hasher.update(data: chunk)
-                try handle.write(contentsOf: chunk)
+                pending.append(chunk)
                 received += Int64(chunk.count)
+                if pending.count >= Self.writeBatch || received == size {
+                    try handle.write(contentsOf: pending)
+                    pending.removeAll(keepingCapacity: true)
+                }
                 if throttle.due(final: received == size) { progress?(received, size) }
             }
             try handle.close()
@@ -83,6 +93,10 @@ public enum FileTransfer {
         try await channel.send(.ack(id: id, ok: true, sha256: digest))
         return (destination, digest)
     }
+
+    private static let readMinimum = 64 * 1024
+    private static let readMaximum = 1024 * 1024
+    private static let writeBatch = 1024 * 1024
 
     /// Keeps only the last path component and strips characters that are
     /// unsafe in file names, so a peer can't write outside the inbox.
