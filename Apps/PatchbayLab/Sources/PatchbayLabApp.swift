@@ -5,9 +5,14 @@ import SwiftUI
 /// Internal development tool; never shipped to users.
 @main
 struct PatchbayLabApp: App {
+    init() {
+        PBTypography.registerFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             LabHomeView()
+                .font(.pb())
                 .overlay(alignment: .topTrailing) {
                     PerformanceHUD()
                         .padding(.trailing, 12)

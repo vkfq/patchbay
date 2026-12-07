@@ -5,10 +5,14 @@ import SwiftUI
 /// Playground milestone (M1) has produced the components it will be built on.
 @main
 struct PatchbayApp: App {
+    init() {
+        PBTypography.registerFonts()
+    }
+
     var body: some Scene {
         WindowGroup {
             Text("PATCHBAY")
-                .font(.largeTitle.weight(.semibold))
+                .font(.pb(.largeTitle, .semibold))
                 .foregroundStyle(PBColor.accent)
         }
     }

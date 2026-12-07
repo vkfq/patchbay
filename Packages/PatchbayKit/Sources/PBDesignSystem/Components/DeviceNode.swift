@@ -73,9 +73,9 @@ public struct DeviceNode: View {
             if showsLabel {
                 VStack(spacing: 2) {
                     Text(name)
-                        .font(.subheadline.weight(.medium))
+                        .font(.pb(.subheadline, .medium))
                     Text(state.label)
-                        .font(.caption)
+                        .font(.pb(.caption))
                         .foregroundStyle(state == .idle ? Color.secondary : tint)
                         .contentTransition(.opacity)
                 }

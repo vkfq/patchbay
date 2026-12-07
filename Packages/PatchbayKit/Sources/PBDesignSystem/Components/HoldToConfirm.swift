@@ -65,7 +65,7 @@ public struct HoldToConfirm: View {
                 Text(isConfirmed ? doneTitle : title)
                     .contentTransition(.opacity)
             }
-            .font(.headline)
+            .font(.pb(.headline))
             .foregroundStyle(isConfirmed ? Color.white : Color.primary)
             .frame(maxWidth: .infinity)
             .frame(height: 58)

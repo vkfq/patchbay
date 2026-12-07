@@ -34,7 +34,8 @@ let package = Package(
         ),
         .target(
             name: "PBDesignSystem",
-            dependencies: ["PBFoundation", "PBMotion", "PBHaptics", "PBRender"]
+            dependencies: ["PBFoundation", "PBMotion", "PBHaptics", "PBRender"],
+            resources: [.copy("Fonts")]
         ),
         .target(name: "PBDomain"),
         .target(name: "PBInfrastructure", dependencies: ["PBDomain"]),
@@ -43,5 +44,6 @@ let package = Package(
         .testTarget(name: "PBMotionTests", dependencies: ["PBMotion", "PBFoundation"]),
         .testTarget(name: "PBRenderTests", dependencies: ["PBRender"]),
         .testTarget(name: "PBHapticsTests", dependencies: ["PBHaptics"]),
+        .testTarget(name: "PBDesignSystemTests", dependencies: ["PBDesignSystem"]),
     ]
 )

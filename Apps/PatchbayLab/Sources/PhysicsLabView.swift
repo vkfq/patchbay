@@ -78,7 +78,7 @@ struct PhysicsLabView: View {
                 Text(title)
                 Spacer()
                 Text("\(value.wrappedValue, format: .number.precision(.fractionLength(2))) \(unit)")
-                    .font(.callout.monospacedDigit())
+                    .font(.pb(.callout).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             Slider(value: value, in: range)
@@ -118,7 +118,7 @@ private struct ThrowPad: View {
                         .fill(PBColor.accent.gradient)
                         .overlay {
                             Image(systemName: "iphone.gen3")
-                                .font(.title2)
+                                .font(.pb(.title2))
                                 .foregroundStyle(.white)
                         }
                         .frame(width: cardSize, height: cardSize)
@@ -138,7 +138,7 @@ private struct ThrowPad: View {
 
             if let lastRelease {
                 Text("release \(Int(lastRelease.velocity)) pt/s · projected landing \(Int(lastRelease.landing)) pt")
-                    .font(.caption.monospacedDigit())
+                    .font(.pb(.caption).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         }

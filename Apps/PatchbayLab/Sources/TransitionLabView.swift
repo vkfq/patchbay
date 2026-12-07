@@ -46,14 +46,14 @@ struct LabSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title.uppercased())
-                .font(.footnote.weight(.medium))
+                .font(.pb(.footnote, .medium))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
             content
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             if let footer {
                 Text(footer)
-                    .font(.footnote)
+                    .font(.pb(.footnote))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
@@ -113,7 +113,7 @@ private struct MorphingMenuSample: View {
                             set(.menu, haptic: PatchbayHaptics.soft)
                         } label: {
                             Image(systemName: "ellipsis")
-                                .font(.title3.weight(.semibold))
+                                .font(.pb(.title3, .semibold))
                                 .frame(width: buttonSide, height: buttonSide)
                                 .contentShape(Rectangle())
                         }
@@ -163,12 +163,12 @@ private struct MorphingMenuSample: View {
             DitherFill(tint: PBColor.info.opacity(0.35), pattern: .dots, cell: 11)
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "desktopcomputer")
-                    .font(.largeTitle)
+                    .font(.pb(.largeTitle))
                     .foregroundStyle(PBColor.info)
                 Text("Workstation")
-                    .font(.title2.weight(.semibold))
+                    .font(.pb(.title2, .semibold))
                 Text("Connected · 5 GHz")
-                    .font(.subheadline)
+                    .font(.pb(.subheadline))
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 22)
@@ -202,13 +202,13 @@ private struct MorphingMenuSample: View {
     private func toast(width: CGFloat) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "clock.fill")
-                .font(.title3)
+                .font(.pb(.title3))
                 .foregroundStyle(PBColor.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Reminder set")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.pb(.subheadline, .semibold))
                 Text("Workstation · in 1 hour")
-                    .font(.caption)
+                    .font(.pb(.caption))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
@@ -216,7 +216,7 @@ private struct MorphingMenuSample: View {
                 dismissal?.cancel()
                 set(.closed, haptic: PatchbayHaptics.tick)
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.pb(.subheadline, .semibold))
             .foregroundStyle(PBColor.accent)
             .buttonStyle(.plain)
         }
@@ -332,7 +332,7 @@ private struct ActionGridSample: View {
 
                 Button(action: toggle) {
                     Image(systemName: "plus")
-                        .font(.title2.weight(.semibold))
+                        .font(.pb(.title2, .semibold))
                         .rotationEffect(.degrees(open ? 135 : 0))
                         .frame(width: 60, height: 60)
                         .contentShape(Circle())
@@ -350,7 +350,7 @@ private struct ActionGridSample: View {
     private var screen: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(last.map { "\($0) · ready to send" } ?? "Recent")
-                .font(.headline)
+                .font(.pb(.headline))
                 .contentTransition(.opacity)
             ForEach(recent, id: \.self) { name in
                 HStack(spacing: 12) {
@@ -359,8 +359,8 @@ private struct ActionGridSample: View {
                         .frame(width: 38, height: 38)
                         .overlay(Image(systemName: "doc").foregroundStyle(PBColor.accent))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(name).font(.subheadline.weight(.medium))
-                        Text("Workstation").font(.caption).foregroundStyle(.secondary)
+                        Text(name).font(.pb(.subheadline, .medium))
+                        Text("Workstation").font(.pb(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
@@ -380,10 +380,10 @@ private struct ActionGridSample: View {
         } label: {
             VStack(spacing: 8) {
                 Image(systemName: action.symbol)
-                    .font(.title2)
+                    .font(.pb(.title2))
                     .foregroundStyle(action.tint)
                 Text(action.title)
-                    .font(.caption.weight(.medium))
+                    .font(.pb(.caption, .medium))
                     .foregroundStyle(Color.primary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -445,10 +445,10 @@ private struct ZoomSample: View {
                         thumbnail(file)
                             .matchedTransitionSource(id: file.id, in: zoom)
                         Text(file.id)
-                            .font(.caption.weight(.medium))
+                            .font(.pb(.caption, .medium))
                             .lineLimit(1)
                         Text(file.size)
-                            .font(.caption2)
+                            .font(.pb(.caption2))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -465,7 +465,7 @@ private struct ZoomSample: View {
             Color(.tertiarySystemGroupedBackground)
             DitherFill(tint: file.tint, pattern: file.pattern, cell: 6)
             Image(systemName: file.symbol)
-                .font(.title)
+                .font(.pb(.title))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.3), radius: 6)
         }
@@ -492,9 +492,9 @@ private struct ZoomDetailView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(file.id)
-                        .font(.title2.weight(.semibold))
+                        .font(.pb(.title2, .semibold))
                     Text("\(file.size) · from Workstation · 2 min ago")
-                        .font(.subheadline)
+                        .font(.pb(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 20)
@@ -529,19 +529,19 @@ private struct CounterSample: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(files)")
-                        .font(.system(size: 56, weight: .semibold, design: .rounded).monospacedDigit())
+                        .font(.pb(size: 56, .semibold).monospacedDigit())
                         .contentTransition(.numericText(value: Double(files)))
                     Text("files")
-                        .font(.footnote)
+                        .font(.pb(.footnote))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(speed.formatted(.number.precision(.fractionLength(1))))
-                        .font(.system(size: 32, weight: .medium, design: .monospaced))
+                        .font(.pbMono(size: 32, .medium))
                         .contentTransition(.numericText(value: speed))
                     Text("MB/s")
-                        .font(.footnote)
+                        .font(.pb(.footnote))
                         .foregroundStyle(.secondary)
                 }
             }

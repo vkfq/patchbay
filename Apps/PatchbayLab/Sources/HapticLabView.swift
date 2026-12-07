@@ -46,7 +46,7 @@ struct HapticLabView: View {
 
             if let error = haptics.lastError {
                 Section("Last error") {
-                    Text(error).font(.footnote.monospaced()).foregroundStyle(.secondary)
+                    Text(error).font(.pbMono(.footnote)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -81,7 +81,7 @@ private struct ProfileGrid: View {
                         PatternGlyph(cue: cue)
                             .frame(height: 22)
                         Text(cue.name.capitalized)
-                            .font(.footnote.weight(.medium))
+                            .font(.pb(.footnote, .medium))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
@@ -137,7 +137,7 @@ private struct SyncCalibrator: View {
                 Circle()
                     .fill(flash ? PBColor.accent : Color.secondary.opacity(0.15))
                     .frame(width: 96, height: 96)
-                    .overlay(Text("Tap").font(.headline).foregroundStyle(flash ? .white : .primary))
+                    .overlay(Text("Tap").font(.pb(.headline)).foregroundStyle(flash ? .white : .primary))
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity)
@@ -146,7 +146,7 @@ private struct SyncCalibrator: View {
                 Text("Offset")
                 Slider(value: $offsetMs, in: -60...60, step: 5)
                 Text("\(Int(offsetMs)) ms")
-                    .font(.callout.monospacedDigit())
+                    .font(.pb(.callout).monospacedDigit())
                     .frame(width: 56, alignment: .trailing)
             }
         }
@@ -179,7 +179,7 @@ private struct DetentRuler: View {
     var body: some View {
         VStack(spacing: 8) {
             Text("\(index)")
-                .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.pb(size: 34, .semibold).monospacedDigit())
                 .contentTransition(.numericText(value: Double(index)))
                 .animation(PatchbayMotion.precise.animation, value: index)
 
@@ -255,7 +255,7 @@ private struct TapDesigner: View {
             Text(title).frame(width: 84, alignment: .leading)
             Slider(value: value, in: 0...1)
             Text(value.wrappedValue, format: .number.precision(.fractionLength(2)))
-                .font(.callout.monospacedDigit())
+                .font(.pb(.callout).monospacedDigit())
                 .frame(width: 40, alignment: .trailing)
         }
     }

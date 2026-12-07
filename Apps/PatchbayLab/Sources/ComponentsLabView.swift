@@ -98,11 +98,11 @@ private struct MosaicComponentSample: View {
             TransferMosaic(segments: segments, progress: progress, failed: failed, focused: $focused)
             HStack {
                 Text(focused ?? (failed ? "Transfer failed" : "Transferring"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.pb(.subheadline, .medium))
                     .contentTransition(.opacity)
                 Spacer()
                 Text("\(Int(progress * 100))%")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.pb(.subheadline).monospacedDigit())
                     .contentTransition(.numericText(value: progress))
             }
             Slider(value: $progress, in: 0...1)
@@ -179,7 +179,7 @@ private struct DissolveSample: View {
 
                     if phase == .delivered {
                         Text("Delivered to iPad")
-                            .font(.subheadline.weight(.medium))
+                            .font(.pb(.subheadline, .medium))
                             .foregroundStyle(PBColor.success)
                             .frame(maxHeight: .infinity, alignment: .bottom)
                             .padding(.bottom, 18)
@@ -221,7 +221,7 @@ private struct DissolveSample: View {
                 .font(.system(size: 54))
                 .foregroundStyle(PBColor.accent)
             Text("Design review.pdf")
-                .font(.caption.weight(.medium))
+                .font(.pb(.caption, .medium))
         }
         .padding(16)
         .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

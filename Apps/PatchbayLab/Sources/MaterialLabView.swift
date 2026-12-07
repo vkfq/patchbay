@@ -106,7 +106,7 @@ private struct RimLightSample: View {
                     .frame(width: 220, height: 110)
                     .overlay {
                         Label("Auto-connect", systemImage: on ? "bolt.horizontal.fill" : "bolt.horizontal")
-                            .font(.headline)
+                            .font(.pb(.headline))
                     }
                     .pbRimLight(
                         color: on ? light : .clear,
@@ -126,14 +126,14 @@ private struct RimLightSample: View {
                 Text("Tail")
                 Slider(value: $spread, in: 0.08...1)
                 Text(spread >= 1 ? "ring" : "\(Int(spread * 100))%")
-                    .font(.caption.monospacedDigit())
+                    .font(.pb(.caption).monospacedDigit())
                     .frame(width: 40, alignment: .trailing)
             }
             HStack {
                 Text("Lap")
                 Slider(value: $period, in: 1.2...8)
                 Text(period.formatted(.number.precision(.fractionLength(1))) + "s")
-                    .font(.caption.monospacedDigit())
+                    .font(.pb(.caption).monospacedDigit())
                     .frame(width: 40, alignment: .trailing)
             }
         }
@@ -194,11 +194,11 @@ private struct MosaicSample: View {
 
             HStack {
                 Text(focused ?? (failed ? "Transfer failed" : "Transferring"))
-                    .font(.subheadline.weight(.medium))
+                    .font(.pb(.subheadline, .medium))
                     .contentTransition(.opacity)
                 Spacer()
                 Text("\(Int(fill * 100))%")
-                    .font(.subheadline.monospacedDigit())
+                    .font(.pb(.subheadline).monospacedDigit())
                     .contentTransition(.numericText(value: fill))
             }
 
@@ -257,11 +257,11 @@ private struct HoloSweepSample: View {
                     .foregroundStyle(done ? PBColor.success : PBColor.accent)
                     .contentTransition(.symbolEffect(.replace))
                 Text(done ? "Delivered to Workstation" : "Design review.pdf")
-                    .font(.headline)
+                    .font(.pb(.headline))
                     .contentTransition(.opacity)
             }
             Text(done ? "24.6 MB · just now" : "24.6 MB · ready to send")
-                .font(.subheadline)
+                .font(.pb(.subheadline))
                 .foregroundStyle(.secondary)
         }
         .padding(18)
@@ -281,7 +281,7 @@ private struct RippleSample: View {
             let elapsed = impact.map { timeline.date.timeIntervalSince($0) } ?? 0
             DitherFill(tint: PBColor.info, pattern: .dots, cell: 8)
                 .background(.background.secondary)
-                .overlay(Text("Tap").font(.headline))
+                .overlay(Text("Tap").font(.pb(.headline)))
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .pbRipple(origin: origin, elapsed: elapsed)
                 .onChange(of: elapsed > 2) { _, over in

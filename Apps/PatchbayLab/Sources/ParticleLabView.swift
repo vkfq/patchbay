@@ -26,7 +26,7 @@ struct ParticleLabView: View {
                     .listRowInsets(EdgeInsets())
             } footer: {
                 Text("\(field.particleCount) dots")
-                    .font(.caption.monospacedDigit())
+                    .font(.pb(.caption).monospacedDigit())
             }
 
             Section("Shape") {
@@ -50,7 +50,7 @@ struct ParticleLabView: View {
                     }
                     .buttonStyle(.bordered)
                 }
-                .font(.footnote.weight(.medium))
+                .font(.pb(.footnote, .medium))
             }
 
             Section("Look") {
@@ -64,7 +64,7 @@ struct ParticleLabView: View {
                         .tint(field.palette == look.palette ? PBColor.accent : nil)
                     }
                 }
-                .font(.footnote.weight(.medium))
+                .font(.pb(.footnote, .medium))
                 Picker("Palette", selection: $field.palette) {
                     Text("Mono").tag(DotPalette.mono)
                     Text("Spectrum").tag(DotPalette.spectrum)
@@ -151,7 +151,7 @@ struct ParticleLabView: View {
                 Text(title)
                 Spacer()
                 Text("\(value.wrappedValue, format: .number.precision(.fractionLength(2))) \(unit)")
-                    .font(.callout.monospacedDigit())
+                    .font(.pb(.callout).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
             Slider(value: value, in: range)

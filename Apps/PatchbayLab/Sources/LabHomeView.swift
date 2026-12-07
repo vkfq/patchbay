@@ -1,3 +1,4 @@
+import PBDesignSystem
 import SwiftUI
 
 enum Lab: String, CaseIterable, Identifiable {
@@ -50,7 +51,7 @@ struct LabHomeView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(lab.title)
                                     Text(lab.subtitle)
-                                        .font(.footnote)
+                                        .font(.pb(.footnote))
                                         .foregroundStyle(.secondary)
                                 }
                             } icon: {
@@ -60,7 +61,7 @@ struct LabHomeView: View {
                     }
                 } footer: {
                     Text("PATCHBAY INTERNAL DEVELOPMENT TOOL")
-                        .font(.caption2.monospaced())
+                        .font(.pbMono(.caption2))
                 }
             }
             .navigationTitle("LAB / 001")
