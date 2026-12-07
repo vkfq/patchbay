@@ -32,6 +32,6 @@ struct WireProtocolTests {
         #expect(FileTransfer.safeName("../../etc/passwd") == "passwd")
         #expect(FileTransfer.safeName("photo.jpg") == "photo.jpg")
         #expect(FileTransfer.safeName("..") == "file")
-        #expect(FileTransfer.safeName("a:b\c") == "a_b_c")
+        #expect(FileTransfer.safeName(#"a:b\c"#) == "a_b_c")
     }
 }
