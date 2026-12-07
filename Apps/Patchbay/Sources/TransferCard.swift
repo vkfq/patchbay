@@ -12,6 +12,7 @@ struct TransferCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var smoother = ProgressSmoother()
+    @State private var sweepStart: Date?
 
     private var kind: FileKind { FileKind(fileName: record.name) }
     private var isActive: Bool { record.status == .active }
@@ -23,7 +24,7 @@ struct TransferCard: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !isActive && smoother.settled)) { timeline in
+        TimelineView(.animation(paused: !isActive && smoother.settled && sweepStart == nil)) { timeline in
             let time = timeline.date.timeIntervalSinceReferenceDate
             Group {
                 if isActive && !reduceMotion {
@@ -41,19 +42,27 @@ struct TransferCard: View {
                     card
                 }
             }
+            .pbHoloSweep(progress: sweepProgress(at: timeline.date))
             .onChange(of: timeline.date) { _, date in
-                    smoother.step(toward: record.fraction, at: date, finished: !isActive)
+                smoother.step(toward: record.fraction, at: date, finished: !isActive)
+                if let sweepStart, date.timeIntervalSince(sweepStart) > Self.sweepDuration {
+                    self.sweepStart = nil
                 }
-        }
-        .keyframeAnimator(initialValue: 0.0, trigger: isVerified) { content, sweep in
-            content.pbHoloSweep(progress: sweep)
-        } keyframes: { _ in
-            KeyframeTrack {
-                LinearKeyframe(0, duration: 0.15)
-                CubicKeyframe(1, duration: 1.1)
             }
         }
+        .onChange(of: isVerified) { _, verified in
+            if verified && !reduceMotion { sweepStart = Date() }
+        }
         .onAppear { smoother.jump(to: record.status == .active ? record.fraction : 1) }
+    }
+
+    private static let sweepDuration = 1.25
+
+    /// Eased 0 → 1 across the sweep; 0 (off) when no sweep is running.
+    private func sweepProgress(at date: Date) -> Double {
+        guard let sweepStart else { return 0 }
+        let t = min(max(date.timeIntervalSince(sweepStart) / Self.sweepDuration, 0), 1)
+        return t < 1 ? t * t * (3 - 2 * t) : 0
     }
 
     private var card: some View {
