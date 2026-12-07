@@ -156,7 +156,7 @@ private struct DissolveSample: View {
     @State private var phase: Phase = .ready
     @State private var device: DeviceNodeState = .idle
     @State private var dotsVisible = false
-    @State private var run: Task<Void, Never>?
+    @State private var choreographer = Choreographer()
 
     private let stageHeight: CGFloat = 260
     private let deviceInset: CGFloat = 62
@@ -193,6 +193,8 @@ private struct DissolveSample: View {
             .background(colorScheme == .dark ? Color.black : Color(white: 0.96))
             .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 
+            CueReadout(choreographer: choreographer)
+
             Button(phase == .delivered ? "Reset" : "Send") {
                 if phase == .delivered { reset() } else { send() }
             }
@@ -212,7 +214,7 @@ private struct DissolveSample: View {
             field.shapeScale = 0.42
             field.spacing = 5
         }
-        .onDisappear { run?.cancel() }
+        .onDisappear { choreographer.cancel() }
     }
 
     private var fileCard: some View {
@@ -234,53 +236,74 @@ private struct DissolveSample: View {
         field.flowTarget = CGPoint(x: (width - deviceInset) / width - 0.5, y: 0)
     }
 
-    private func send() {
-        run?.cancel()
-        HapticEngine.shared.play(PatchbayHaptics.soft)
-        if reduceMotion {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                phase = .delivered
-                device = .connected
+    /// The whole moment as one score: what changes, what you feel, when.
+    private var sendSheet: CueSheet {
+        CueSheet("dissolve.send") {
+            Beat.at(0, haptic: PatchbayHaptics.soft)
+            Beat.at(0, animation: .easeOut(duration: 0.3)) {
+                field.behavior = .assemble
+                phase = .sending
+                dotsVisible = true
+                device = .connecting
             }
-            HapticEngine.shared.play(PatchbayHaptics.success)
-            return
-        }
-
-        field.behavior = .assemble
-        withAnimation(.easeOut(duration: 0.3)) {
-            phase = .sending
-            dotsVisible = true
-            device = .connecting
-        }
-        run = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(0.45))
-            guard !Task.isCancelled else { return }
-            field.behavior = .flow
-            HapticEngine.shared.play(PatchbayHaptics.fluid)
-
-            try? await Task.sleep(for: .seconds(1.7))
-            guard !Task.isCancelled else { return }
-            field.behavior = .dissolve
-            withAnimation(PatchbayMotion.fluid.animation) {
+            Beat.at(0.45) { field.behavior = .flow }
+            Beat.at(0.45, haptic: PatchbayHaptics.fluid)
+            Beat.at(2.15, animation: PatchbayMotion.fluid.animation) {
+                field.behavior = .dissolve
                 device = .connected
                 phase = .delivered
             }
-            HapticEngine.shared.play(PatchbayHaptics.success)
-
-            try? await Task.sleep(for: .seconds(0.9))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.5)) { dotsVisible = false }
+            Beat.at(2.15, haptic: PatchbayHaptics.success)
+            Beat.at(3.05, animation: .easeOut(duration: 0.5)) { dotsVisible = false }
         }
     }
 
-    private func reset() {
-        run?.cancel()
-        field.behavior = .assemble
-        dotsVisible = false
-        HapticEngine.shared.play(PatchbayHaptics.tick)
-        withAnimation(PatchbayMotion.fluid.animation) {
-            phase = .ready
-            device = .idle
+    /// Reduce Motion: no dots flying, just the outcome.
+    private var reducedSheet: CueSheet {
+        CueSheet("dissolve.send.reduced") {
+            Beat.at(0, haptic: PatchbayHaptics.soft)
+            Beat.at(0, animation: .easeInOut(duration: 0.25)) { phase = .sending }
+            Beat.at(0.35, animation: .easeInOut(duration: 0.25)) {
+                phase = .delivered
+                device = .connected
+            }
+            Beat.at(0.35, haptic: PatchbayHaptics.success)
         }
+    }
+
+    private func send() {
+        choreographer.play(reduceMotion ? reducedSheet : sendSheet)
+    }
+
+    private func reset() {
+        choreographer.play(CueSheet("dissolve.reset") {
+            Beat.at(0, haptic: PatchbayHaptics.tick)
+            Beat.at(0) {
+                field.behavior = .assemble
+                dotsVisible = false
+            }
+            Beat.at(0, animation: PatchbayMotion.fluid.animation) {
+                phase = .ready
+                device = .idle
+            }
+        })
+    }
+}
+
+/// Shows the playing cue sheet and its clock. Its own view, so per-frame
+/// updates redraw only this line.
+private struct CueReadout: View {
+    let choreographer: Choreographer
+
+    var body: some View {
+        HStack {
+            Text(choreographer.sheetName ?? "idle")
+            Spacer()
+            Text(choreographer.elapsed.formatted(.number.precision(.fractionLength(2))) + " s")
+                .monospacedDigit()
+        }
+        .font(.pbMono(.caption))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 4)
     }
 }
