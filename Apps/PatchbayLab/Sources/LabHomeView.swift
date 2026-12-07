@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Lab: String, CaseIterable, Identifiable {
-    case physics, particles, materials, transitions, haptics
+    case physics, particles, materials, transitions, haptics, components
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .materials: "Material Lab"
         case .transitions: "Transition Lab"
         case .haptics: "Haptic Lab"
+        case .components: "Components"
         }
     }
 
@@ -22,6 +23,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .materials: "Glass · Rim light · Dither"
         case .transitions: "Morph · Depth · Continuity"
         case .haptics: "Patterns · Timing · Sync"
+        case .components: "Toggle · Hold · Mosaic · Device · Dissolve"
         }
     }
 
@@ -32,6 +34,7 @@ enum Lab: String, CaseIterable, Identifiable {
         case .materials: "square.on.square.intersection.dashed"
         case .transitions: "rectangle.portrait.on.rectangle.portrait.angled"
         case .haptics: "waveform.path"
+        case .components: "square.stack.3d.up"
         }
     }
 }
@@ -68,6 +71,7 @@ struct LabHomeView: View {
                 case .particles: ParticleLabView()
                 case .materials: MaterialLabView()
                 case .transitions: TransitionLabView()
+                case .components: ComponentsLabView()
                 }
             }
         }

@@ -32,7 +32,7 @@ struct TransitionLabView: View {
     }
 }
 
-private struct LabSection<Content: View>: View {
+struct LabSection<Content: View>: View {
     let title: String
     let footer: String?
     let content: Content
