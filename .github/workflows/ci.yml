@@ -69,26 +69,29 @@ jobs:
 
       # Unsigned Release build for a real iPhone. Sideloadly re-signs it with
       # the user's Apple ID when installing.
-      - name: Build PatchbayLab IPA (unsigned, device)
+      - name: Build IPAs (unsigned, device)
         run: |
           set -o pipefail
-          xcodebuild build \
-            -project Patchbay.xcodeproj \
-            -scheme PatchbayLab \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-          mkdir -p build/ipa/Payload
-          cp -R build/device/Build/Products/Release-iphoneos/PatchbayLab.app build/ipa/Payload/
-          (cd build/ipa && zip -qry ../PatchbayLab.ipa Payload)
-          ls -lh build/PatchbayLab.ipa
+          for app in PatchbayLab Patchbay; do
+            xcodebuild build               -project Patchbay.xcodeproj               -scheme "$app"               -configuration Release               -destination "generic/platform=iOS"               -derivedDataPath build/device               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+            rm -rf "build/ipa-$app" && mkdir -p "build/ipa-$app/Payload"
+            cp -R "build/device/Build/Products/Release-iphoneos/$app.app" "build/ipa-$app/Payload/"
+            (cd "build/ipa-$app" && zip -qry "../$app.ipa" Payload)
+            ls -lh "build/$app.ipa"
+          done
 
       - name: Upload PatchbayLab IPA
         uses: actions/upload-artifact@v4
         with:
           name: PatchbayLab-ipa
           path: build/PatchbayLab.ipa
+          retention-days: 14
+
+      - name: Upload Patchbay IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Patchbay-ipa
+          path: build/Patchbay.ipa
           retention-days: 14
 
       - name: Upload test results

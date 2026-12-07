@@ -33,6 +33,9 @@ public struct TransferRecord: Identifiable, Sendable {
     public var status: Status = .active
     public let started: Date
     public var finished: Date?
+    /// The file on this device: the saved copy for incoming files, the
+    /// source for outgoing ones.
+    public var fileURL: URL?
 
     public var fraction: Double { total > 0 ? Double(bytes) / Double(total) : 0 }
 
@@ -210,6 +213,7 @@ public final class LocalPeerService {
             update(id) {
                 $0.status = .verified(sha256: result.sha256)
                 $0.finished = Date()
+                $0.fileURL = result.url
             }
             log("Saved \(result.url.lastPathComponent) · sha256 \(result.sha256.prefix(12))…")
         } catch {
@@ -275,10 +279,12 @@ public final class LocalPeerService {
     public func send(_ url: URL, to peer: DiscoveredPeer) {
         let id = UUID().uuidString
         let size = Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-        transfers.insert(TransferRecord(
+        var record = TransferRecord(
             id: id, name: url.lastPathComponent, peer: peer.name,
             direction: .outgoing, total: size, started: Date()
-        ), at: 0)
+        )
+        record.fileURL = url
+        transfers.insert(record, at: 0)
         log("Sending \(url.lastPathComponent) (\(Self.format(bytes: size))) to \(peer.name)")
 
         let channel = WireChannel(endpoint: peer.endpoint)
@@ -309,6 +315,11 @@ public final class LocalPeerService {
             }
             channel.close()
         }
+    }
+
+    /// Forgets finished transfers; running ones stay.
+    public func clearFinished() {
+        transfers.removeAll { $0.status != .active }
     }
 
     private func update(_ id: String, _ change: (inout TransferRecord) -> Void) {

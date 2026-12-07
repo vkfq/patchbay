@@ -36,12 +36,28 @@ targets:
         # Required for 120 Hz on ProMotion iPhones.
         CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocalNetworkUsageDescription: PATCHBAY finds your other devices on this Wi-Fi to send files to them.
+        NSBonjourServices: [_patchbay._tcp]
+        NSPhotoLibraryUsageDescription: PATCHBAY sends the photos and videos you choose.
+        # Received files show up in the Files app (On My iPhone › PATCHBAY).
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.patchbay.app
     dependencies:
       - package: PatchbayKit
+        product: PBFoundation
+      - package: PatchbayKit
+        product: PBMotion
+      - package: PatchbayKit
+        product: PBHaptics
+      - package: PatchbayKit
+        product: PBRender
+      - package: PatchbayKit
         product: PBDesignSystem
+      - package: PatchbayKit
+        product: PBInfrastructure
     scheme: {}
 
   PatchbayLab:
