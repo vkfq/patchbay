@@ -5,6 +5,7 @@ import PBMotion
 import PhotosUI
 import QuickLook
 import SwiftUI
+import UIKit
 
 /// The home screen: who's nearby, where files go, and what's moving.
 struct HomeView: View {
@@ -37,6 +38,8 @@ struct HomeView: View {
                     }
 
                     sendButtons
+
+                    BrowserDropCard(server: model.webDrop)
 
                     transfersSection
                 }
@@ -155,6 +158,80 @@ struct HomeView: View {
             case .active: break
             }
         }
+    }
+}
+
+/// Turns the browser drop on and shows the address to type on the computer.
+private struct BrowserDropCard: View {
+    let server: WebDropServer
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Image(systemName: "globe")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(server.isRunning ? PBColor.info : Color.secondary)
+                    .frame(width: 38, height: 38)
+                    .glassEffect(.regular, in: .circle)
+                    .symbolEffect(.pulse, options: .repeating, isActive: server.isRunning && server.url != nil)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Any computer, no app")
+                        .font(.pb(.subheadline, .semibold))
+                    Text(server.isRunning ? "Open this address in a browser on the same Wi-Fi." : "Send files from a browser on the same Wi-Fi.")
+                        .font(.pb(.caption))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Toggle("Browser drop", isOn: Binding(
+                    get: { server.isRunning },
+                    set: { on in
+                        HapticEngine.shared.play(on ? PatchbayHaptics.rigid : PatchbayHaptics.soft)
+                        if on { server.start() } else { server.stop() }
+                    }
+                ))
+                .labelsHidden()
+                .tint(PBColor.info)
+            }
+
+            if server.isRunning, let url = server.url {
+                Button {
+                    UIPasteboard.general.string = url
+                    copied = true
+                    HapticEngine.shared.play(PatchbayHaptics.tick)
+                } label: {
+                    HStack {
+                        Text(url.replacingOccurrences(of: "http://", with: ""))
+                            .font(.pbMono(.callout, .semibold))
+                            .foregroundStyle(PBColor.info)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .textSelection(.enabled)
+                        Spacer()
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .contentTransition(.symbolEffect(.replace))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(PBColor.info.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .transition(.pbBlurScale(y: -6))
+                .task(id: copied) {
+                    guard copied else { return }
+                    try? await Task.sleep(for: .seconds(1.6))
+                    copied = false
+                }
+            } else if let problem = server.problem {
+                Text(problem)
+                    .font(.pb(.caption))
+                    .foregroundStyle(PBColor.error)
+            }
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .animation(PatchbayMotion.fluid.animation, value: server.url)
     }
 }
 

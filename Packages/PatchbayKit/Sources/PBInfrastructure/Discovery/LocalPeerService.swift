@@ -317,6 +317,42 @@ public final class LocalPeerService {
         }
     }
 
+    // MARK: Other transports
+
+    /// Adds a transfer that arrives some other way (the browser drop), so it
+    /// shows and animates like any other. Returns its id.
+    public func beginIncoming(name: String, from peer: String, total: Int64) -> String {
+        let id = UUID().uuidString
+        transfers.insert(TransferRecord(
+            id: id, name: name, peer: peer,
+            direction: .incoming, total: total, started: Date()
+        ), at: 0)
+        log("Receiving \(name) (\(Self.format(bytes: total))) from \(peer)")
+        return id
+    }
+
+    public func updateTransfer(_ id: String, bytes: Int64) {
+        update(id) { $0.bytes = bytes }
+    }
+
+    public func finishTransfer(_ id: String, result: Result<(url: URL, sha256: String), Error>) {
+        update(id) { record in
+            record.finished = Date()
+            switch result {
+            case .success(let file):
+                record.bytes = record.total
+                record.status = .verified(sha256: file.sha256)
+                record.fileURL = file.url
+            case .failure(let error):
+                record.status = .failed(error.localizedDescription)
+            }
+        }
+        switch result {
+        case .success(let file): log("Saved \(file.url.lastPathComponent) · sha256 \(file.sha256.prefix(12))…")
+        case .failure(let error): log("Receive failed: \(error.localizedDescription)")
+        }
+    }
+
     /// Forgets finished transfers; running ones stay.
     public func clearFinished() {
         transfers.removeAll { $0.status != .active }

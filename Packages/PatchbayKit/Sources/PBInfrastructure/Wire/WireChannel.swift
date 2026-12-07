@@ -6,6 +6,8 @@ import Network
 public final class WireChannel: @unchecked Sendable {
     public let connection: NWConnection
     private let queue = DispatchQueue(label: "dev.patchbay.wire", qos: .userInitiated)
+    private let pushbackLock = NSLock()
+    private var pushback = Data()
 
     public init(connection: NWConnection) {
         self.connection = connection
@@ -95,7 +97,8 @@ public final class WireChannel: @unchecked Sendable {
     /// Reads between `minimum` and `maximum` bytes (fewer only if the peer
     /// closes). A larger minimum means fewer, bigger reads for bulk data.
     public func receive(atLeast minimum: Int, atMost maximum: Int) async throws -> Data {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+        if let buffered = takePushback(atMost: maximum) { return buffered }
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
             connection.receive(minimumIncompleteLength: max(1, min(minimum, maximum)), maximumLength: maximum) { data, _, isComplete, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -108,6 +111,26 @@ public final class WireChannel: @unchecked Sendable {
                 }
             }
         }
+    }
+
+    /// Puts bytes back in front of the stream: the next receives return
+    /// them first. For parsers that read past the end of what they needed
+    /// (an HTTP head followed by the start of its body).
+    public func unread(_ data: Data) {
+        guard !data.isEmpty else { return }
+        pushbackLock.lock()
+        pushback = data + pushback
+        pushbackLock.unlock()
+    }
+
+    private func takePushback(atMost maximum: Int) -> Data? {
+        pushbackLock.lock()
+        defer { pushbackLock.unlock() }
+        guard !pushback.isEmpty else { return nil }
+        let count = min(maximum, pushback.count)
+        let head = Data(pushback.prefix(count))
+        pushback = Data(pushback.dropFirst(count))
+        return head
     }
 
     public func receiveHeader() async throws -> WireHeader {

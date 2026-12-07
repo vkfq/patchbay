@@ -55,8 +55,24 @@ public enum FileTransfer {
         guard header.kind == .file, let id = header.id, let size = header.size, size >= 0 else {
             throw WireError.malformedHeader
         }
+        let result = try await receiveBody(size: size, name: header.name ?? id, over: channel, into: directory, progress: progress)
+        try await channel.send(.ack(id: id, ok: true, sha256: result.sha256))
+        return result
+    }
+
+    /// Streams the next `size` bytes of `channel` into a new file named
+    /// after `name` in `directory`, hashing as they arrive. Nothing is sent
+    /// back, so other protocols (HTTP uploads) can use it too. A partial
+    /// file is removed on failure.
+    public static func receiveBody(
+        size: Int64,
+        name: String,
+        over channel: WireChannel,
+        into directory: URL,
+        progress: Progress? = nil
+    ) async throws -> (url: URL, sha256: String) {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = uniqueURL(in: directory, for: safeName(header.name ?? id))
+        let destination = uniqueURL(in: directory, for: safeName(name))
         FileManager.default.createFile(atPath: destination.path, contents: nil)
         let handle = try FileHandle(forWritingTo: destination)
 
@@ -71,6 +87,7 @@ public enum FileTransfer {
         pending.reserveCapacity(Self.writeBatch)
         do {
             while received < size {
+                try Task.checkCancellation()
                 let wanted = Int(min(Int64(Self.readMaximum), size - received))
                 let chunk = try await channel.receive(atLeast: min(Self.readMinimum, wanted), atMost: wanted)
                 hasher.update(data: chunk)
@@ -88,10 +105,7 @@ public enum FileTransfer {
             try? FileManager.default.removeItem(at: destination)
             throw error
         }
-
-        let digest = hasher.finalize().hex
-        try await channel.send(.ack(id: id, ok: true, sha256: digest))
-        return (destination, digest)
+        return (destination, hasher.finalize().hex)
     }
 
     private static let readMinimum = 64 * 1024
@@ -107,7 +121,7 @@ public enum FileTransfer {
         return trimmed.isEmpty || trimmed == "." || trimmed == ".." ? "file" : trimmed
     }
 
-    private static func uniqueURL(in directory: URL, for name: String) -> URL {
+    static func uniqueURL(in directory: URL, for name: String) -> URL {
         var candidate = directory.appendingPathComponent(name)
         let base = (name as NSString).deletingPathExtension
         let ext = (name as NSString).pathExtension

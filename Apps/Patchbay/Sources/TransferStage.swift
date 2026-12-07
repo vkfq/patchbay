@@ -45,6 +45,7 @@ struct TransferStage: View {
     private var other: (name: String, symbol: String)? {
         if let focus, link != .idle {
             let platform = peers.first { $0.name == focus.peer }?.platform
+                ?? (focus.peer.hasPrefix("Browser") ? "web" : nil)
             return (focus.peer, deviceSymbol(for: platform))
         }
         if let target {

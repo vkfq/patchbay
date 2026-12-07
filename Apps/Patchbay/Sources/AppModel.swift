@@ -10,6 +10,8 @@ import UIKit
 @Observable
 final class AppModel {
     private(set) var service: LocalPeerService
+    /// Lets a browser on the same Wi-Fi send and fetch files.
+    private(set) var webDrop: WebDropServer
     /// Name of the device the user picked; falls back to the first one seen.
     var selectedPeer: String?
 
@@ -23,7 +25,9 @@ final class AppModel {
 
     init() {
         let saved = UserDefaults.standard.string(forKey: Self.nameKey)
-        service = LocalPeerService(name: saved ?? UIDevice.current.name, inbox: Self.inbox)
+        let service = LocalPeerService(name: saved ?? UIDevice.current.name, inbox: Self.inbox)
+        self.service = service
+        webDrop = WebDropServer(service: service)
     }
 
     var deviceName: String { service.advertisedName }
@@ -45,9 +49,13 @@ final class AppModel {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != service.advertisedName else { return }
         UserDefaults.standard.set(trimmed, forKey: Self.nameKey)
+        let browserWasOn = webDrop.isRunning
+        webDrop.stop()
         service.stop()
         service = LocalPeerService(name: trimmed, inbox: Self.inbox)
+        webDrop = WebDropServer(service: service)
         service.start()
+        if browserWasOn { webDrop.start() }
     }
 
     /// Sends files that are already readable by the app (temporary copies).
@@ -96,6 +104,7 @@ final class AppModel {
             endBackgroundTask()
             // iOS drops Bonjour advertising while the app is suspended.
             service.resume()
+            webDrop.resume()
         default:
             break
         }
