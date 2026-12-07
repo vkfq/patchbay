@@ -77,6 +77,10 @@ static float roundedRectArc(float2 p, float2 h, float r, thread float &perimeter
 
     float line = exp(-abs(d) / max(width, 0.1));
     float halo = d > 0.0 ? exp(-d / max(width * 7.0, 0.1)) * 0.55 : 0.0;
+    // Fade the halo out before the edge of the room it has, so it never
+    // ends in a hard, boxy cut whatever haloRoom the caller chose.
+    float room = max(min(size.x - cardSize.x, size.y - cardSize.y) * 0.5, 0.001);
+    halo *= 1.0 - smoothstep(room * 0.35, room, d);
     float k = saturate((line + halo) * arc) * float(light.a);
     return half4(light.rgb * half(k), half(k));
 }

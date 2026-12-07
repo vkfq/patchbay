@@ -135,7 +135,7 @@ public struct DeviceNode: View {
                     phase: time / 1.5 + 0.07 * sin(time * 1.9) + 0.03 * sin(time * 4.3),
                     spread: 0.4,
                     width: 1.8,
-                    haloRoom: size * 0.24
+                    haloRoom: size * 0.5
                 )
         }
     }
