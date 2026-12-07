@@ -65,6 +65,7 @@ struct LabHomeView: View {
                 switch lab {
                 case .physics: PhysicsLabView()
                 case .haptics: HapticLabView()
+                case .particles: ParticleLabView()
                 default: LabPlaceholderView(lab: lab)
                 }
             }
