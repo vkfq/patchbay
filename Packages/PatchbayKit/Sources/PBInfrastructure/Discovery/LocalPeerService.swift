@@ -94,6 +94,21 @@ public final class LocalPeerService {
         log("Service stopped")
     }
 
+    /// Re-creates the listener and browser. iOS tears down Bonjour
+    /// advertising while the app is suspended and doesn't bring it back, so
+    /// call this when the app returns to the foreground.
+    public func resume() {
+        guard isRunning else { return }
+        listener?.cancel()
+        browser?.cancel()
+        listener = nil
+        browser = nil
+        peers = []
+        startListener()
+        startBrowser()
+        log("Advertising restarted")
+    }
+
     public func log(_ text: String) {
         events.append(NetworkEvent(text: text))
         if events.count > 200 { events.removeFirst(events.count - 200) }
@@ -119,7 +134,19 @@ public final class LocalPeerService {
                 default: nil
                 }
                 guard let text else { return }
-                Task { @MainActor in self?.log(text) }
+                let failed = if case .failed = state { true } else { false }
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.log(text)
+                    // A failed listener stays dead; start a fresh one.
+                    if failed, self.isRunning, self.listener === listener {
+                        try? await Task.sleep(for: .seconds(1))
+                        guard self.isRunning, self.listener === listener else { return }
+                        self.listener?.cancel()
+                        self.startListener()
+                        self.log("Listener restarted")
+                    }
+                }
             }
             listener.serviceRegistrationUpdateHandler = { [weak self] change in
                 guard case .add(let endpoint) = change, case .service(let name, _, _, _) = endpoint else { return }

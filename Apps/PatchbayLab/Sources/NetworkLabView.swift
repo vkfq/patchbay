@@ -215,6 +215,7 @@ struct NetworkLabView: View {
         case .active:
             background.end()
             service.log("App in foreground")
+            service.resume()
         default:
             break
         }
