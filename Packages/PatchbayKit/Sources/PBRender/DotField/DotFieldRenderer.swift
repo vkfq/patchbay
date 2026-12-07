@@ -1,24 +1,43 @@
 import Dispatch
 import Metal
 import MetalKit
+import MetalPerformanceShaders
 import QuartzCore
 
-/// Simulates and draws a `DotField` each frame: one compute pass, one draw.
+/// Simulates and draws a `DotField` each frame.
 ///
-/// - One preallocated particle buffer, no per-frame allocation.
-/// - At most one frame in flight, so the CPU can rewrite home positions
-///   between frames without racing the GPU. If the GPU is still busy the
-///   frame is skipped rather than blocking the main thread.
+/// 1. Compute: integrate every particle.
+/// 2. Scene: draw velocity-stretched dots into an HDR texture. With trails
+///    on, the previous frame is faded instead of cleared.
+/// 3. Bloom: downsample to half resolution and blur (MPS).
+/// 4. Composite: scene + bloom into the drawable, premultiplied.
+///
+/// One preallocated particle buffer and textures rebuilt only on resize, so
+/// there is no per-frame allocation. At most one frame is in flight, so the
+/// CPU can rewrite home positions between frames; if the GPU is still busy
+/// the frame is skipped rather than blocking the main thread.
 @MainActor
 final class DotFieldRenderer: NSObject, @preconcurrency MTKViewDelegate {
     static let capacity = 16_384
+    static let scenePixelFormat: MTLPixelFormat = .rgba16Float
 
     let model: DotField
     private let context: RenderContext
     private let simulate: any MTLComputePipelineState
-    private let render: any MTLRenderPipelineState
+    private let dotsAdditive: any MTLRenderPipelineState
+    private let dotsOver: any MTLRenderPipelineState
+    private let fade: any MTLRenderPipelineState
+    private let composite: any MTLRenderPipelineState
     private let particles: any MTLBuffer
+    private let downsample: MPSImageBilinearScale
+    private var blur: MPSImageGaussianBlur
+    private var blurSigma: Float = 0
     private let inFlight = DispatchSemaphore(value: 1)
+
+    private var scene: (any MTLTexture)?
+    private var bloomHalf: (any MTLTexture)?
+    private var bloomBlurred: (any MTLTexture)?
+    private var sceneIsUndefined = true
 
     private var activeCount = 0
     private var startTime: CFTimeInterval = 0
@@ -35,23 +54,32 @@ final class DotFieldRenderer: NSObject, @preconcurrency MTKViewDelegate {
         self.model = model
         self.context = context
         simulate = try context.computePipeline("dotfield_simulate")
-        render = try context.pointPipeline(vertex: "dotfield_vertex", fragment: "dotfield_fragment", pixelFormat: pixelFormat)
+        dotsAdditive = try context.renderPipeline(vertex: "dotfield_vertex", fragment: "dotfield_fragment", pixelFormat: Self.scenePixelFormat, blend: .additive)
+        dotsOver = try context.renderPipeline(vertex: "dotfield_vertex", fragment: "dotfield_fragment", pixelFormat: Self.scenePixelFormat, blend: .over)
+        fade = try context.renderPipeline(vertex: "fullscreen_vertex", fragment: "dotfield_fade_fragment", pixelFormat: Self.scenePixelFormat, blend: .fade)
+        composite = try context.renderPipeline(vertex: "fullscreen_vertex", fragment: "dotfield_composite_fragment", pixelFormat: pixelFormat, blend: .replace)
         guard let buffer = context.device.makeBuffer(
             length: MemoryLayout<DotParticle>.stride * Self.capacity,
             options: .storageModeShared
         ) else { throw RenderError.bufferAllocation }
         particles = buffer
+        downsample = MPSImageBilinearScale(device: context.device)
+        blur = MPSImageGaussianBlur(device: context.device, sigma: 1)
         super.init()
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        scene = nil
+    }
 
     func draw(in view: MTKView) {
         let viewSize = view.bounds.size
-        guard viewSize.width > 0, viewSize.height > 0 else { return }
+        let drawableSize = view.drawableSize
+        guard viewSize.width > 0, viewSize.height > 0, drawableSize.width > 0, drawableSize.height > 0 else { return }
         guard inFlight.wait(timeout: .now()) == .success else { return }
 
         updateHomesIfNeeded(viewSize: viewSize)
+        ensureTextures(drawableSize: drawableSize)
 
         let now = CACurrentMediaTime()
         if startTime == 0 { startTime = now }
@@ -59,18 +87,21 @@ final class DotFieldRenderer: NSObject, @preconcurrency MTKViewDelegate {
         lastFrame = now
 
         guard activeCount > 0,
+              let scene, let bloomHalf, let bloomBlurred,
               let commandBuffer = context.queue.makeCommandBuffer(),
-              let pass = view.currentRenderPassDescriptor,
+              let screenPass = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable
         else {
             inFlight.signal()
             return
         }
 
-        var uniforms = makeUniforms(dt: Float(dt), time: Float(now - startTime), viewSize: viewSize, scale: Float(view.contentScaleFactor))
+        let scale = Float(view.contentScaleFactor)
+        var uniforms = makeUniforms(dt: Float(dt), time: Float(now - startTime), viewSize: viewSize, scale: scale)
         var count = UInt32(activeCount)
         model.pendingBurst = 0
 
+        // 1. Simulate.
         if let compute = commandBuffer.makeComputeCommandEncoder() {
             compute.setComputePipelineState(simulate)
             compute.setBuffer(particles, offset: 0, index: 0)
@@ -84,14 +115,52 @@ final class DotFieldRenderer: NSObject, @preconcurrency MTKViewDelegate {
             compute.endEncoding()
         }
 
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-        if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
-            encoder.setRenderPipelineState(render)
+        // 2. Scene.
+        let trails = model.trails > 0.001 && !sceneIsUndefined
+        let scenePass = MTLRenderPassDescriptor()
+        scenePass.colorAttachments[0].texture = scene
+        scenePass.colorAttachments[0].loadAction = trails ? .load : .clear
+        scenePass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        scenePass.colorAttachments[0].storeAction = .store
+        sceneIsUndefined = false
+        if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: scenePass) {
+            if trails {
+                // Keep a fraction of the last frame, frame-rate independent.
+                let keepPerSixtieth = 0.94 * model.trails
+                var amount = Float(1 - pow(keepPerSixtieth, dt * 60))
+                encoder.setRenderPipelineState(fade)
+                encoder.setFragmentBytes(&amount, length: MemoryLayout<Float>.stride, index: 0)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            }
+            encoder.setRenderPipelineState(model.additive ? dotsAdditive : dotsOver)
             encoder.setVertexBuffer(particles, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<DotUniforms>.stride, index: 1)
-            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<DotUniforms>.stride, index: 0)
-            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: activeCount)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: activeCount)
+            encoder.endEncoding()
+        }
+
+        // 3. Bloom.
+        var bloomIntensity = Float(model.bloom)
+        if bloomIntensity > 0 {
+            let sigma = Float(5 * scale / 2)
+            if sigma != blurSigma {
+                blur = MPSImageGaussianBlur(device: context.device, sigma: sigma)
+                blur.edgeMode = .clamp
+                blurSigma = sigma
+            }
+            downsample.encode(commandBuffer: commandBuffer, sourceTexture: scene, destinationTexture: bloomHalf)
+            blur.encode(commandBuffer: commandBuffer, sourceTexture: bloomHalf, destinationTexture: bloomBlurred)
+        }
+
+        // 4. Composite.
+        screenPass.colorAttachments[0].loadAction = .clear
+        screenPass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: screenPass) {
+            encoder.setRenderPipelineState(composite)
+            encoder.setFragmentTexture(scene, index: 0)
+            encoder.setFragmentTexture(bloomIntensity > 0 ? bloomBlurred : scene, index: 1)
+            encoder.setFragmentBytes(&bloomIntensity, length: MemoryLayout<Float>.stride, index: 0)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
 
@@ -101,16 +170,39 @@ final class DotFieldRenderer: NSObject, @preconcurrency MTKViewDelegate {
         commandBuffer.commit()
     }
 
+    private func ensureTextures(drawableSize: CGSize) {
+        let width = Int(drawableSize.width)
+        let height = Int(drawableSize.height)
+        if let scene, scene.width == width, scene.height == height { return }
+
+        let sceneDescriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: Self.scenePixelFormat, width: width, height: height, mipmapped: false
+        )
+        sceneDescriptor.usage = [.renderTarget, .shaderRead]
+        sceneDescriptor.storageMode = .private
+        scene = context.device.makeTexture(descriptor: sceneDescriptor)
+
+        let halfDescriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: Self.scenePixelFormat, width: max(width / 2, 1), height: max(height / 2, 1), mipmapped: false
+        )
+        halfDescriptor.usage = [.shaderRead, .shaderWrite]
+        halfDescriptor.storageMode = .private
+        bloomHalf = context.device.makeTexture(descriptor: halfDescriptor)
+        bloomBlurred = context.device.makeTexture(descriptor: halfDescriptor)
+        sceneIsUndefined = true
+    }
+
     private func makeUniforms(dt: Float, time: Float, viewSize: CGSize, scale: Float) -> DotUniforms {
         var u = DotUniforms()
         let width = Float(viewSize.width)
         let height = Float(viewSize.height)
         let noise = Float(model.noise)
 
-        u.timing = SIMD4(dt, time, Float(model.pointSize) * scale, scale)
+        u.timing = SIMD4(dt, time, Float(model.pointSize), scale)
         u.spring = SIMD4(model.stiffness, model.damping, 0, model.snapsToGrid ? Float(model.spacing) : 0)
         u.flow = SIMD4(Float(model.flowTarget.x) * width, Float(model.flowTarget.y) * height, width, height)
         u.color = model.color
+        u.look = SIMD4(Float(model.palette.rawValue), Float(model.streak), Float(model.twinkle), Float(model.intensity))
 
         switch model.behavior {
         case .assemble:

@@ -32,9 +32,19 @@ public final class RenderContext {
         return pipeline
     }
 
-    /// Point-sprite pipeline with premultiplied alpha, for transparent
-    /// overlays composited by Core Animation.
-    public func pointPipeline(vertex: String, fragment: String, pixelFormat: MTLPixelFormat) throws -> any MTLRenderPipelineState {
+    /// How a pipeline combines its output with what is already in the target.
+    public enum Blend: Sendable {
+        /// Overwrite.
+        case replace
+        /// Premultiplied "over": normal transparency.
+        case over
+        /// Light adds up: overlapping dots glow.
+        case additive
+        /// Scales the target by (1 − source alpha): fading trails.
+        case fade
+    }
+
+    public func renderPipeline(vertex: String, fragment: String, pixelFormat: MTLPixelFormat, blend: Blend) throws -> any MTLRenderPipelineState {
         guard let vertexFunction = library.makeFunction(name: vertex) else { throw RenderError.missingFunction(vertex) }
         guard let fragmentFunction = library.makeFunction(name: fragment) else { throw RenderError.missingFunction(fragment) }
         let descriptor = MTLRenderPipelineDescriptor()
@@ -42,13 +52,23 @@ public final class RenderContext {
         descriptor.fragmentFunction = fragmentFunction
         let attachment = descriptor.colorAttachments[0]!
         attachment.pixelFormat = pixelFormat
-        attachment.isBlendingEnabled = true
-        attachment.rgbBlendOperation = .add
-        attachment.alphaBlendOperation = .add
-        attachment.sourceRGBBlendFactor = .one
-        attachment.sourceAlphaBlendFactor = .one
-        attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
-        attachment.destinationAlphaBlendFactor = .oneMinusSourceAlpha
+
+        let factors: (source: MTLBlendFactor, destination: MTLBlendFactor)?
+        switch blend {
+        case .replace: factors = nil
+        case .over: factors = (.one, .oneMinusSourceAlpha)
+        case .additive: factors = (.one, .one)
+        case .fade: factors = (.zero, .oneMinusSourceAlpha)
+        }
+        if let factors {
+            attachment.isBlendingEnabled = true
+            attachment.rgbBlendOperation = .add
+            attachment.alphaBlendOperation = .add
+            attachment.sourceRGBBlendFactor = factors.source
+            attachment.sourceAlphaBlendFactor = factors.source
+            attachment.destinationRGBBlendFactor = factors.destination
+            attachment.destinationAlphaBlendFactor = factors.destination
+        }
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 }

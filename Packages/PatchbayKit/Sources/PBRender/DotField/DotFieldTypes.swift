@@ -24,6 +24,8 @@ struct DotUniforms {
     var flow: SIMD4<Float> = .zero
     /// fade distance (pt, 0 = off), wind xy (pt/s²), noise scale
     var extra: SIMD4<Float> = .zero
-    /// rgb, alpha
+    /// rgb, alpha (mono palette)
     var color: SIMD4<Float> = .zero
+    /// palette (0 mono, 1 spectrum, 2 holographic), streak, twinkle, intensity
+    var look: SIMD4<Float> = .zero
 }

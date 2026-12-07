@@ -53,6 +53,31 @@ struct ParticleLabView: View {
                 .font(.footnote.weight(.medium))
             }
 
+            Section("Look") {
+                HStack(spacing: 8) {
+                    ForEach(DotLook.all, id: \.name) { look in
+                        Button(look.name) {
+                            withAnimation(PatchbayMotion.fluid.animation) { field.apply(look) }
+                            HapticEngine.shared.play(PatchbayHaptics.soft)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(field.palette == look.palette ? PBColor.accent : nil)
+                    }
+                }
+                .font(.footnote.weight(.medium))
+                Picker("Palette", selection: $field.palette) {
+                    Text("Mono").tag(DotPalette.mono)
+                    Text("Spectrum").tag(DotPalette.spectrum)
+                    Text("Holo").tag(DotPalette.holographic)
+                }
+                .pickerStyle(.segmented)
+                slider("Bloom", value: $field.bloom, range: 0...2, unit: "")
+                slider("Trails", value: $field.trails, range: 0...1, unit: "")
+                slider("Motion blur", value: $field.streak, range: 0...1, unit: "")
+                slider("Twinkle", value: $field.twinkle, range: 0...1, unit: "")
+                slider("Intensity", value: $field.intensity, range: 0.5...2.5, unit: "×")
+            }
+
             Section("Dots") {
                 slider("Spacing", value: $field.spacing, range: 3...14, unit: "pt")
                 slider("Size", value: $field.pointSize, range: 1...8, unit: "pt")
@@ -77,10 +102,12 @@ struct ParticleLabView: View {
                 ? SIMD4<Float>(0xA7, 0x8B, 0xFA, 0xFF)
                 : SIMD4<Float>(0x79, 0x5D, 0xDE, 0xFF)
             field.color = rgba / 255
+            field.additive = scheme == .dark
         }
         .onAppear {
             field.springResponse = PatchbayMotion.fluid.response
             field.springDampingRatio = PatchbayMotion.fluid.dampingRatio
+            if colorScheme == .dark { field.apply(.spectrum) }
             HapticEngine.shared.prewarm()
         }
     }

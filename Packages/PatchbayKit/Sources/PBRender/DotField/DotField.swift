@@ -41,6 +41,33 @@ public final class DotField {
     /// Fraction of the view's shorter side the shape occupies.
     public var shapeScale: Double = 0.72
 
+    // MARK: Look
+
+    public var palette: DotPalette = .mono
+    /// Motion blur: how much fast dots stretch along their velocity, 0…1.
+    public var streak: Double = 0
+    /// Persistence: how long dots leave trails, 0 (none) … 1 (long).
+    public var trails: Double = 0
+    /// Bloom strength, 0 (off) … 2.
+    public var bloom: Double = 0
+    /// Per-dot shimmer, 0…1.
+    public var twinkle: Double = 0
+    /// Colour multiplier; above 1 feeds the bloom.
+    public var intensity: Double = 1
+    /// Additive light (glows on dark backgrounds). Turn off on light
+    /// backgrounds, where adding light washes dots out.
+    public var additive = true
+
+    /// Applies a complete look in one step.
+    public func apply(_ look: DotLook) {
+        palette = look.palette
+        streak = look.streak
+        trails = look.trails
+        bloom = look.bloom
+        twinkle = look.twinkle
+        intensity = look.intensity
+    }
+
     /// Number of dots currently simulated (set by the renderer).
     public internal(set) var particleCount = 0
 

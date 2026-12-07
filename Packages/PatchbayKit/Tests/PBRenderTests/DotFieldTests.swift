@@ -9,7 +9,7 @@ struct DotFieldTests {
     @Test("Swift and Metal struct layouts agree")
     func layouts() {
         #expect(MemoryLayout<DotParticle>.stride == 40)
-        #expect(MemoryLayout<DotUniforms>.stride == 96)
+        #expect(MemoryLayout<DotUniforms>.stride == 112)
     }
 
     @Test("shapes sample into dots inside their square", arguments: [
@@ -45,6 +45,10 @@ struct DotFieldTests {
     func pipelines() throws {
         guard let context = RenderContext() else { return }  // no GPU here
         _ = try context.computePipeline("dotfield_simulate")
-        _ = try context.pointPipeline(vertex: "dotfield_vertex", fragment: "dotfield_fragment", pixelFormat: .bgra8Unorm)
+        for blend in [RenderContext.Blend.additive, .over] {
+            _ = try context.renderPipeline(vertex: "dotfield_vertex", fragment: "dotfield_fragment", pixelFormat: .rgba16Float, blend: blend)
+        }
+        _ = try context.renderPipeline(vertex: "fullscreen_vertex", fragment: "dotfield_fade_fragment", pixelFormat: .rgba16Float, blend: .fade)
+        _ = try context.renderPipeline(vertex: "fullscreen_vertex", fragment: "dotfield_composite_fragment", pixelFormat: .bgra8Unorm, blend: .replace)
     }
 }
