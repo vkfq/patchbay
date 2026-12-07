@@ -3,8 +3,9 @@
 /// different across Taptic Engine generations.
 public enum PatchbayHaptics {
     /// Light touch: pressing controls.
+    /// Designed on device in the Haptic Lab (iPhone 15, 2026-12-07).
     public static let soft = HapticCue(name: "soft", events: [
-        .transient(intensity: 0.45, sharpness: 0.2),
+        .transient(intensity: 0.40, sharpness: 0.10),
     ])
 
     /// Defined impact: confirming a selection.
