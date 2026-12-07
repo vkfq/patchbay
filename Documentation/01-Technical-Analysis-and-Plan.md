@@ -303,7 +303,20 @@ Sem isso, posso escrever todo o código e os testes, mas nada será compilado ou
 
 ---
 
-## 10. Decisões que preciso de você antes de implementar
+## 10. Decisões tomadas (2026-12-07)
+
+| # | Tema | Decisão |
+|---|---|---|
+| 1 | Ambiente | GitHub Actions (`macos-26`) para build e testes; TestFlight quando houver conta Apple Developer. Repositório público: github.com/vkfq/patchbay |
+| 2 | Linguagem visual | **Pontos como identidade.** Dot-matrix, dither e halftone definem o produto; o vidro é material secundário. |
+| 3 | Vidro | **Liquid Glass nativo** em barras e controles; refração customizada só sobre cenas renderizadas pelo próprio app. |
+| 4 | Som | **Sons sutis e opcionais** nos momentos-chave (conexão, conclusão, erro), sincronizados com haptics pelo mesmo `CueSheet`, com opção de desligar. |
+| 5 | Rede | **Spike de rede em paralelo** ao M1, sem UI. |
+| 6 | Tipografia | **Fonte open source com personalidade**, embutida no app. Proposta: **Geist** (texto) + **Geist Mono** (números, dados, rótulos técnicos), licença SIL OFL. A família tem uma variante pixelada que conversa com a linguagem de pontos e pode ser avaliada para títulos e marca no Material Lab. Requisito: escalar com Dynamic Type via `Font.custom(_:size:relativeTo:)`. |
+
+### Questões originais
+
+
 1. **Ambiente:** você tem Mac + Xcode 26 e qual(is) iPhone(s)? Ou usamos CI macOS?
 2. **Linguagem visual:** aprova dot-matrix/dither como DNA (mais fiel às referências), com o vidro como material secundário?
 3. **Vidro:** aceita Liquid Glass nativo para chrome/controles e refração custom apenas sobre cenas que nós renderizamos?
